@@ -64,16 +64,25 @@ Differences from the original plan:
 
 ### 3. Section sheets
 
-One Google Sheet per section. The first row of each tab holds these headers, in any order:
+Each section needs two Google Sheets, both shared as Viewer with the service account.
+
+**Attendance sheet.** The department's own statement of attendance, used as it is. The app reads its first tab: each
+student's name and **Final Attendance**, and the subjects, labs, codes and faculty names from the table below the students.
+It finds everything by its heading. A lab that shares its theory paper's code is approved separately, as `CODE-LAB`. When
+the next statement comes out, paste its address beside the section and press **Check again**.
+
+**Contacts sheet.** What the attendance sheet does not hold. The first row of each tab holds these headers, in any order:
 
 | Tab | Columns |
 | --- | --- |
-| Students | USN, Name, Email, Overall %, Mentor email |
-| Subjects | Subject code, Subject name, Faculty name, Faculty email, Class teacher email |
+| Students | Name, USN, Email, Mentor email |
+| Faculty | Name, Email. One row for each faculty name, and one named `Class teacher` |
 | Electives (optional) | USN, Subject code |
 
-A subject counts as an elective once its code appears in the Electives tab. **An elective in the Subjects tab that nobody
-is listed for is treated as a core subject, and its teacher is asked for every student.** Fill the tab in completely.
+Names link the two sheets. Case, dots and spacing do not matter, but spelling does. Where the attendance sheet names no
+faculty for a subject, add a row to Faculty with the subject's name instead. A subject counts as an elective once its code
+appears in the Electives tab. **An elective that nobody is listed for is treated as a core subject, and its teacher is
+asked for every student.**
 
 ### 4. Vercel
 

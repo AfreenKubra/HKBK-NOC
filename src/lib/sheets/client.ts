@@ -84,18 +84,27 @@ export async function listTabs(sheetId: string): Promise<string[]> {
   return data.sheets.map((sheet) => sheet.properties.title);
 }
 
-/** Reads the section's tabs in one request. UNFORMATTED_VALUE avoids "74.6" shown as "75%". */
+async function readTabs(sheetId: string, tabs: string[]): Promise<Rows[]> {
+  // UNFORMATTED_VALUE avoids "74.6" shown as "75".
+  const query = new URLSearchParams({ valueRenderOption: "UNFORMATTED_VALUE" });
+  // Wide, because every subject in an attendance sheet takes two columns.
+  for (const tab of tabs) query.append("ranges", `'${tab.replaceAll("'", "''")}'!A:CZ`);
+  const data = (await get(`${encodeURIComponent(sheetId)}/values:batchGet?${query}`)) as {
+    valueRanges: { values?: Rows }[];
+  };
+  return data.valueRanges.map((range) => range.values ?? []);
+}
+
+/** Reads the department's attendance sheet and the section's contacts sheet together. */
 export async function readSection(section: {
   sheet_id: string;
   sheet_tab: string;
+  contacts_sheet_id: string;
   has_electives: boolean;
 }): Promise<SheetTabs> {
-  const tabs = [section.sheet_tab, "Subjects", ...(section.has_electives ? ["Electives"] : [])];
-  const query = new URLSearchParams({ valueRenderOption: "UNFORMATTED_VALUE" });
-  for (const tab of tabs) query.append("ranges", `'${tab.replaceAll("'", "''")}'!A:Z`);
-  const data = (await get(`${encodeURIComponent(section.sheet_id)}/values:batchGet?${query}`)) as {
-    valueRanges: { values?: Rows }[];
-  };
-  const [students, subjects, electives] = data.valueRanges.map((range) => range.values ?? []);
-  return { students, subjects, electives: section.has_electives ? electives : null };
+  const [[attendance], [students, faculty, electives]] = await Promise.all([
+    readTabs(section.sheet_id, [section.sheet_tab]),
+    readTabs(section.contacts_sheet_id, ["Students", "Faculty", ...(section.has_electives ? ["Electives"] : [])]),
+  ]);
+  return { attendance, students, faculty, electives: section.has_electives ? electives : null };
 }

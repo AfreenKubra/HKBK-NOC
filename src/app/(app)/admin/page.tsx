@@ -25,23 +25,27 @@ export default async function AdminPage() {
   return (
     <Page title="Sections and rules">
       <section className="panel">
-        <h2>Register a section sheet</h2>
+        <h2>Register a section</h2>
         <p className="mt-2 max-w-3xl text-soft">
           {reader ? (
-            <>First share the sheet as Viewer with <span className="font-mono text-[0.9375rem] [overflow-wrap:anywhere] text-ink">{reader}</span>.</>
+            <>First share both sheets as Viewer with <span className="font-mono text-[0.9375rem] [overflow-wrap:anywhere] text-ink">{reader}</span>.</>
           ) : (
             "Google Sheets is not set up yet: GOOGLE_SERVICE_ACCOUNT_BASE64 is missing."
           )}{" "}
-          The sheet is checked before it is saved, and everyone it names as an approver becomes staff.
+          Both are checked before they are saved, and everyone named as an approver becomes staff.
         </p>
         <ActionForm action={registerSection} className="mt-4">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Field name="department" label="Department" placeholder="AIML" />
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div className="col-span-full sm:col-span-1">
+              <Field name="department" label="Department" placeholder="AIML" />
+            </div>
             <Field name="semester" label="Semester" type="number" min={1} max={8} />
             <Field name="name" label="Section" placeholder="A" />
-            <Field name="sheet_tab" label="Students tab" defaultValue="Students" />
             <div className="col-span-full">
-              <Field name="sheet" label="Google Sheet address" placeholder="https://docs.google.com/spreadsheets/d/…" />
+              <Field name="sheet" label="Department attendance sheet" placeholder="https://docs.google.com/spreadsheets/d/…" />
+            </div>
+            <div className="col-span-full">
+              <Field name="contacts" label="Contacts sheet (emails, USNs and mentors)" placeholder="https://docs.google.com/spreadsheets/d/…" />
             </div>
           </div>
           <button className="btn mt-4">Check and register</button>
@@ -53,19 +57,27 @@ export default async function AdminPage() {
           <h2>Registered sections</h2>
           <ul className="mt-3 border-t-2 border-ink">
             {sections.map((section) => (
-              <li key={section.id} className="flex flex-wrap items-start justify-between gap-4 border-b border-rule py-4">
+              <li key={section.id} className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2 border-b border-rule py-4">
                 <div>
                   <p className="text-lg font-semibold">{section.department} semester {section.semester}, section {section.name}</p>
                   <p className="text-sm text-soft">
-                    <a className="link" href={`https://docs.google.com/spreadsheets/d/${section.sheet_id}`} target="_blank" rel="noreferrer">Open sheet</a>
+                    <a className="link inline-flex min-h-11 items-center" href={`https://docs.google.com/spreadsheets/d/${section.sheet_id}`} target="_blank" rel="noreferrer">Attendance sheet</a>
+                    {", "}
+                    <a className="link inline-flex min-h-11 items-center" href={`https://docs.google.com/spreadsheets/d/${section.contacts_sheet_id}`} target="_blank" rel="noreferrer">contacts sheet</a>
                     {section.validated_at && `, last checked ${formatDateTime(section.validated_at)}`}
                     {section.has_electives && ", has electives"}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-start gap-3">
-                  <ActionForm action={recheckSection} className="max-w-md">
+                <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
+                  <ActionForm action={recheckSection} className="max-w-lg">
                     <input type="hidden" name="id" value={section.id} />
-                    <button className="btn btn-quiet">Check again</button>
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="w-full sm:w-72">
+                        <label htmlFor={`sheet-${section.id}`} className="label">New attendance sheet, if there is one</label>
+                        <input id={`sheet-${section.id}`} name="sheet" className="field" />
+                      </div>
+                      <button className="btn btn-quiet">Check again</button>
+                    </div>
                   </ActionForm>
                   <ActionForm action={removeSection} announce confirm="Remove this section? Its students cannot apply until it is registered again. Existing requests stay.">
                     <input type="hidden" name="id" value={section.id} />

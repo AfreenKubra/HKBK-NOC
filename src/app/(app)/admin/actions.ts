@@ -11,17 +11,20 @@ import { parseSheetId } from "@/lib/sheet-id";
 import { createServiceClient } from "@/lib/supabase/service";
 import { isCollegeEmail, normalizeEmail } from "@/lib/usn";
 
-/** Reads the whole sheet, refuses it if anything is wrong, and gives its approvers the staff role. */
-async function validateSheet(sheet: Pick<Section, "sheet_id" | "sheet_tab" | "department">, adminEmail: string) {
-  const tabs = await listTabs(sheet.sheet_id);
-  const missing = [sheet.sheet_tab, "Subjects"].filter((tab) => !tabs.includes(tab));
+/** Reads both sheets, refuses them if anything is wrong, and gives their approvers the staff role. */
+async function validateSheets(section: Pick<Section, "sheet_id" | "contacts_sheet_id" | "department">, adminEmail: string) {
+  // The statement of attendance is a file of its own each time, with a single tab.
+  const [[sheetTab], tabs] = await Promise.all([listTabs(section.sheet_id), listTabs(section.contacts_sheet_id)]);
+  const missing = ["Students", "Faculty"].filter((tab) => !tabs.includes(tab));
   if (missing.length > 0) {
-    throw new UserError(`The sheet has no tab named ${missing.join(" or ")}. Its tabs are: ${tabs.join(", ")}.`);
+    throw new UserError(`The contacts sheet has no tab named ${missing.join(" or ")}. Its tabs are: ${tabs.join(", ")}.`);
   }
   const hasElectives = tabs.includes("Electives");
-  const { sheet: parsed, issues } = parseSection(await readSection({ ...sheet, has_electives: hasElectives }));
+  const { sheet: parsed, issues, withoutContact } = parseSection(
+    await readSection({ ...section, sheet_tab: sheetTab, has_electives: hasElectives }),
+  );
   if (issues.length > 0) {
-    throw new UserError(`The sheet has ${issues.length} problem${issues.length === 1 ? "" : "s"}. Fix the sheet and try again:`, issues.map((i) => i.message));
+    throw new UserError(`The sheets have ${issues.length} problem${issues.length === 1 ? "" : "s"}. Fix and try again:`, issues.map((i) => i.message));
   }
 
   const service = createServiceClient();
@@ -41,11 +44,15 @@ async function validateSheet(sheet: Pick<Section, "sheet_id" | "sheet_tab" | "de
     unwrap(
       await service
         .from("staff_roles")
-        .insert(added.map((email) => ({ email, role: "staff", department: sheet.department, assigned_by: adminEmail }))),
+        .insert(added.map((email) => ({ email, role: "staff", department: section.department, assigned_by: adminEmail }))),
     );
     await audit(adminEmail, "staff added from sheet", added.join(", "));
   }
-  return { hasElectives, summary: `${parsed.students.length} students, ${parsed.subjects.length} subjects, ${added.length} new staff added.` };
+  const left = withoutContact.length > 0 ? ` Not in the contacts sheet, so unable to apply: ${withoutContact.join(", ")}.` : "";
+  return {
+    checked: { sheet_tab: sheetTab, has_electives: hasElectives, validated_at: new Date().toISOString() },
+    summary: `${parsed.students.length} students, ${parsed.subjects.length} subjects and labs, ${added.length} new staff added.${left}`,
+  };
 }
 
 export async function registerSection(_: ActionState, form: FormData): Promise<ActionState> {
@@ -57,18 +64,19 @@ export async function registerSection(_: ActionState, form: FormData): Promise<A
       semester: Number(text("semester")),
       name: text("name").toUpperCase(),
       sheet_id: parseSheetId(text("sheet")),
-      sheet_tab: text("sheet_tab") || "Students",
+      contacts_sheet_id: parseSheetId(text("contacts")),
     };
     if (!section.department || !section.name) throw new UserError("Fill in the department and section.");
     if (!Number.isInteger(section.semester) || section.semester < 1 || section.semester > 8) {
       throw new UserError("Semester must be from 1 to 8.");
     }
-    if (!section.sheet_id) throw new UserError("Paste the address of the Google Sheet.");
+    const { sheet_id, contacts_sheet_id } = section;
+    if (!sheet_id || !contacts_sheet_id) throw new UserError("Paste the addresses of both Google Sheets.");
 
-    const { hasElectives, summary } = await validateSheet({ ...section, sheet_id: section.sheet_id }, user.email);
+    const { checked, summary } = await validateSheets({ ...section, sheet_id, contacts_sheet_id }, user.email);
     const result = await createServiceClient()
       .from("sections")
-      .insert({ ...section, has_electives: hasElectives, validated_at: new Date().toISOString() });
+      .insert({ ...section, ...checked });
     if (result.error?.code === "23505") throw new UserError("This section or this sheet is already registered.");
     unwrap(result);
     await audit(user.email, "section registered", `${section.department} ${section.semester}${section.name}`);
@@ -77,18 +85,22 @@ export async function registerSection(_: ActionState, form: FormData): Promise<A
   });
 }
 
+/** Checks a section again, with a newer attendance sheet if one is given. */
 export async function recheckSection(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireRole("admin");
     const service = createServiceClient();
     const section = unwrap(await service.from("sections").select().eq("id", form.get("id")).single()) as Section;
-    const { hasElectives, summary } = await validateSheet(section, user.email);
-    unwrap(
-      await service
-        .from("sections")
-        .update({ has_electives: hasElectives, validated_at: new Date().toISOString() })
-        .eq("id", section.id),
-    );
+    const address = String(form.get("sheet") ?? "").trim();
+    const sheetId = address ? parseSheetId(address) : section.sheet_id;
+    if (!sheetId) throw new UserError("Paste the address of the new attendance sheet.");
+    const { checked, summary } = await validateSheets({ ...section, sheet_id: sheetId }, user.email);
+    const result = await service.from("sections").update({ ...checked, sheet_id: sheetId }).eq("id", section.id);
+    if (result.error?.code === "23505") throw new UserError("Another section already uses this sheet.");
+    unwrap(result);
+    if (sheetId !== section.sheet_id) {
+      await audit(user.email, "attendance sheet changed", `${section.department} ${section.semester}${section.name}`);
+    }
     revalidatePath("/admin");
     return `No problems. ${summary}`;
   });

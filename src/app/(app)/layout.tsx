@@ -18,6 +18,12 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   admin: [
     { href: "/admin", label: "Sections" },
     { href: "/admin/roles", label: "Roles" },
+    { href: "/inbox", label: "To approve" },
+    { href: "/department", label: "All requests" },
+    { href: "/accounts", label: "Fees" },
+    { href: "/exam", label: "Windows" },
+    { href: "/verify", label: "Verify NOC" },
+    { href: "/student", label: "My NOC" },
     { href: "/admin/audit", label: "Audit log" },
   ],
 };
@@ -32,7 +38,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="font-semibold">
             HKBK NOC
           </Link>
-          <nav aria-label="Main" className="flex gap-4 text-sm">
+          <nav aria-label="Main" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
             {NAV[user.role].map(({ href, label }) => (
               <Link key={href} href={href} className="underline-offset-4 hover:underline">
                 {label}

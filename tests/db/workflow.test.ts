@@ -63,14 +63,14 @@ describe("approval chain", () => {
     const { id } = await applied();
     const wrong = await decide(id, "subject", dept.emails.sen, "approved", undefined, "AI501");
     expect(wrong.error?.message).toContain("not assigned to you");
-    // The named approver stops counting once an admin makes them something else.
+    // The named approver stops counting once their role changes.
     const email = dept.email("switcher");
     await must(server.from("staff_roles").insert({ email, role: "staff", assigned_by: "test" }).select());
     const student = await dept.student();
     const other = (await must(dept.apply(student.id, 80, { p_mentor: email }))) as string;
     await approveSubjects(other);
     await ok(decide(other, "class", dept.emails.klass, "approved"));
-    await must(server.from("staff_roles").update({ role: "admin" }).eq("email", email).select());
+    await must(server.from("staff_roles").update({ role: "accounts" }).eq("email", email).select());
     expect((await decide(other, "mentor", email, "approved")).error?.message).toContain("not assigned to you");
   });
 
@@ -90,6 +90,30 @@ describe("approval chain", () => {
     await ok(decide(id, "subject", dept.emails.rao, "rejected", "Lab record missing", "AI501"));
     expect(await status(id)).toBe("rejected");
     expect((await decide(id, "subject", dept.emails.sen, "approved", undefined, "AI502")).error?.message).toContain("closed");
+  });
+});
+
+describe("an admin", () => {
+  it("can decide for any approver, in order, and is named as the one who did", async () => {
+    const { id } = await applied();
+    const { admin, rao } = dept.emails;
+    expect((await decide(id, "hod", admin, "approved")).error?.message).toContain("earlier stage");
+    await ok(decide(id, "subject", rao, "approved", undefined, "AI501"));
+    await ok(decide(id, "subject", admin, "approved", undefined, "AI502"));
+    for (const stage of ["class", "mentor", "hod"]) await ok(decide(id, stage, admin, "approved"));
+    expect(await status(id)).toBe("approved");
+    const rows = await must(server.from("approvals").select("subject_code, decided_by").eq("request_id", id));
+    expect(rows.find((r) => r.subject_code === "AI501")?.decided_by).toBe(rao);
+    expect(rows.filter((r) => r.decided_by === admin)).toHaveLength(4);
+    const log = await must(server.from("audit_log").select("action").eq("request_id", id).eq("actor_email", admin));
+    expect(log.map((r) => r.action)).toContain(`mentor: approved (admin, for ${dept.emails.mentor})`);
+    await ok(Promise.resolve(server.rpc("issue_hall_ticket", { p_request: id, p_actor: admin })));
+  });
+
+  it("can be the approver a sheet names", async () => {
+    const student = await dept.student();
+    const id = (await must(dept.apply(student.id, 80, { p_mentor: dept.emails.admin }))) as string;
+    expect(await status(id)).toBe("pending_subject");
   });
 });
 
@@ -187,7 +211,7 @@ describe("hall ticket", () => {
     const issue = (actor: string) => server.rpc("issue_hall_ticket", { p_request: id, p_actor: actor });
     expect((await issue(dept.emails.exam)).error?.message).toContain("not approved");
     await approveAll(id);
-    expect((await issue(dept.emails.admin)).error?.message).toContain("Only the exam section");
+    expect((await issue(dept.emails.accounts)).error?.message).toContain("Only the exam section");
     const both = await Promise.all([issue(dept.emails.exam), issue(dept.emails.exam)]);
     expect(both.filter((r) => !r.error)).toHaveLength(1);
     expect(both.find((r) => r.error)?.error?.message).toContain("already issued");

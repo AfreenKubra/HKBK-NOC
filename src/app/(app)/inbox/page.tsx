@@ -17,15 +17,14 @@ export default async function InboxPage() {
   const user = await requireRole("staff", "hod");
   // Whether it is this person's turn depends on other approvers' rows, which
   // row-level security hides from them, so the server reads and filters here.
-  const pending = unwrap(
-    await createServiceClient()
-      .from("approvals")
-      .select("*, noc_requests!inner(*, approvals(stage, decision))")
-      .eq("approver_email", user.email)
-      .eq("decision", "pending")
-      .not("noc_requests.status", "in", "(ineligible,rejected,approved,hall_ticket_issued)")
-      .limit(1000),
-  ) as unknown as Item[];
+  let query = createServiceClient()
+    .from("approvals")
+    .select("*, noc_requests!inner(*, approvals(stage, decision))")
+    .eq("decision", "pending")
+    .not("noc_requests.status", "in", "(ineligible,rejected,approved,hall_ticket_issued)");
+  // An admin can stand in for any approver, so they see everyone's.
+  if (user.role !== "admin") query = query.eq("approver_email", user.email);
+  const pending = unwrap(await query.limit(1000)) as unknown as Item[];
 
   const items = pending.filter((item) => isActionable(item, item.noc_requests.approvals, item.noc_requests));
   const groups = Map.groupBy(items, (item) =>
@@ -47,13 +46,13 @@ export default async function InboxPage() {
       {[...groups]
         .sort(([a, listA], [b, listB]) => order(listA) - order(listB) || a.localeCompare(b))
         .map(([title, list], index) => (
-          <Group key={title} id={`group-${index}`} title={title} items={list} />
+          <Group key={title} id={`group-${index}`} title={title} items={list} userEmail={user.email} />
         ))}
     </>
   );
 }
 
-function Group({ id, title, items }: { id: string; title: string; items: Item[] }) {
+function Group({ id, title, items, userEmail }: { id: string; title: string; items: Item[]; userEmail: string }) {
   // Condonation is judged one document at a time, never in bulk.
   const bulk = !items[0].stage.startsWith("condonation") && items.length > 1;
   const sorted = [...items].sort((a, b) => a.noc_requests.usn.localeCompare(b.noc_requests.usn));
@@ -72,14 +71,14 @@ function Group({ id, title, items }: { id: string; title: string; items: Item[] 
       </div>
       <ul className="mt-4 border-t border-ink">
         {sorted.map((item) => (
-          <Row key={item.id} item={item} bulkForm={bulk ? id : null} />
+          <Row key={item.id} item={item} bulkForm={bulk ? id : null} userEmail={userEmail} />
         ))}
       </ul>
     </section>
   );
 }
 
-function Row({ item, bulkForm }: { item: Item; bulkForm: string | null }) {
+function Row({ item, bulkForm, userEmail }: { item: Item; bulkForm: string | null; userEmail: string }) {
   const request = item.noc_requests;
   const condonation = item.stage.startsWith("condonation");
   const shortage = request.attendance_pct < request.attendance_threshold;
@@ -103,6 +102,9 @@ function Row({ item, bulkForm }: { item: Item; bulkForm: string | null }) {
             {request.section_name}, attendance {request.attendance_pct}%
             {shortage && !condonation && " (condoned)"}
           </p>
+          {item.approver_email !== userEmail && (
+            <p className="text-sm text-soft">Assigned to {item.approver_name || item.approver_email}. You would be deciding as admin.</p>
+          )}
           {condonation && (
             <a href={`/api/documents/${request.id}`} target="_blank" rel="noreferrer" className="link mt-1 inline-block text-sm">
               Open supporting document
@@ -110,7 +112,7 @@ function Row({ item, bulkForm }: { item: Item; bulkForm: string | null }) {
           )}
           {item.student_response && (
             <div className="mt-2 border-l-4 border-wait pl-3 text-sm">
-              <p className="text-soft">You put this on hold: {item.reason}</p>
+              <p className="text-soft">{item.decided_by === userEmail ? "You put this on hold" : "Put on hold"}: {item.reason}</p>
               <p>Student replied: {item.student_response}</p>
             </div>
           )}

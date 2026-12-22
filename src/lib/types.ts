@@ -52,6 +52,8 @@ export interface Approval {
   reason: string | null;
   student_response: string | null;
   decided_at: string | null;
+  /** Differs from approver_email when an admin decided in their place. */
+  decided_by: string | null;
 }
 
 export interface ExamWindow {

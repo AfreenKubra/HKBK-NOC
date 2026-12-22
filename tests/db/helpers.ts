@@ -41,7 +41,7 @@ export async function department() {
   const email = (name: string) => `${name}.${tag}@hkbk.edu.in`;
   const code = `T${tag.toUpperCase()}`;
   const section = await must(
-    server.from("sections").insert({ department: code, semester: 5, name: "A", sheet_id: tag }).select().single(),
+    server.from("sections").insert({ department: code, semester: 5, name: "A", sheet_id: tag, sheet_tab: "Sheet1", contacts_sheet_id: tag }).select().single(),
   );
   const emails = {
     rao: email("rao"), sen: email("sen"), klass: email("class"), mentor: email("mentor"), hod: email("hod"),

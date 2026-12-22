@@ -71,7 +71,8 @@ is listed for is treated as a core subject, and its teacher is asked for every s
 
 ### 4. Vercel
 
-Import the repository and set the variables in [.env.example](.env.example). `vercel.json` runs the app in Mumbai and calls
+Import the repository and set the variables in [.env.example](.env.example). `node scripts/make-env.mjs` prepares the
+required ones for pasting; its first lines say how to run it. Then deploy. `vercel.json` runs the app in Mumbai and calls
 `/api/cron` once a day, which keeps Supabase awake and retries unsent emails.
 
 ### 5. In the app

@@ -18,8 +18,10 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 async function find(params: Record<string, string | string[] | undefined>): Promise<Found | "invalid" | null> {
   const { id, sig, number } = params;
   const supabase = await createUserClient();
-  // Row-level security limits the exam section to issued NOCs, so an unapproved one is not found either.
-  const query = supabase.from("noc_requests").select("*, exam_windows(name)");
+  const query = supabase
+    .from("noc_requests")
+    .select("*, exam_windows(name)")
+    .in("status", ["approved", "hall_ticket_issued"]);
   if (typeof id === "string" && typeof sig === "string") {
     if (!UUID.test(id)) return "invalid";
     const found = unwrap(await query.eq("id", id).maybeSingle()) as Found | null;

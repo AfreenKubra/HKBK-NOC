@@ -21,6 +21,7 @@ A hold returns the request to the student and then to the same approver. A rejec
 | --- | --- |
 | `supabase/migrations/…_schema.sql` | Tables, constraints, row-level security |
 | `supabase/migrations/…_transitions.sql` | Every status change, as locked database functions that also write the audit log |
+| `supabase/migrations/…_admin_all_roles.sql` | Lets admins do every role's work |
 | `src/lib/sheets/parse.ts` | Reading and checking a section sheet |
 | `src/lib/agent/` | The assistant: tools, redaction, prompt |
 | `src/app/(app)/` | One folder per role's pages |
@@ -33,6 +34,8 @@ Differences from the original plan:
   sign in), and `chat_usage` counts assistant messages.
 - Subject teacher, class teacher and mentor share one role, `staff`, because one person is often all three. What they can
   approve comes from the section sheet.
+- An admin can do every role's work, including deciding in place of any approver. The stage order still applies, and the
+  certificate, the student's page and the audit log all say when an admin decided.
 - An approver named in a sheet must already be registered staff. Registering or re-checking a sheet as admin does that, so
   editing a sheet alone never gives anyone approval rights.
 

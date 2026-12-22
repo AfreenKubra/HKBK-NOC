@@ -62,10 +62,10 @@ export const HOME: Record<Role, string> = {
   admin: "/admin",
 };
 
-/** Guards pages and actions. Anyone without one of the roles is sent to their own page. */
+/** Guards pages and actions. Admins may open everything; anyone else without one of the roles is sent to their own page. */
 export async function requireRole(...roles: Role[]): Promise<User> {
   const user = await currentUser();
   if (!user) redirect("/login?error=session");
-  if (!roles.includes(user.role)) redirect(HOME[user.role]);
+  if (user.role !== "admin" && !roles.includes(user.role)) redirect(HOME[user.role]);
   return user;
 }

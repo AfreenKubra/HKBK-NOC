@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { formatDate } from "./format";
 import { verifyUrl } from "./signature";
 import { STAGE_LABEL, type Approval, type NocRequest } from "./types";
+import { decidedBy } from "./workflow";
 
 const INK = rgb(0.11, 0.14, 0.19);
 const MUTED = rgb(0.38, 0.42, 0.48);
@@ -97,7 +98,7 @@ export async function renderNoc(
     y -= 16;
     const stage = approval.stage === "subject" ? `${approval.subject_code}  ${approval.subject_name}` : STAGE_LABEL[approval.stage];
     write(stage, margin, { size: 9, width: 215 });
-    write(approval.approver_name || approval.approver_email, margin + 225, { size: 9, width: 175 });
+    write(decidedBy(approval), margin + 225, { size: 9, width: 175 });
     write(approval.decided_at ? formatDate(approval.decided_at) : "", margin + 410, { size: 9 });
     y -= 8;
     rule(y);
@@ -105,7 +106,7 @@ export async function renderNoc(
 
   y -= 28;
   for (const line of [
-    "Approved online by each person named above. No signature is needed.",
+    "Approved online as shown above. No signature is needed.",
     "Exam section: scan the QR code and check it against the screen, not this page.",
   ]) {
     write(line, margin, { size: 9, color: MUTED });

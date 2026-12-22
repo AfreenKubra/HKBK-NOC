@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { formatDate } from "@/lib/format";
 import { STAGE_LABEL, type Approval, type NocRequest } from "@/lib/types";
-import { currentStage } from "@/lib/workflow";
+import { currentStage, decidedBy } from "@/lib/workflow";
 import { AttendanceMeter } from "./meter";
 import { Stamp } from "./stamp";
 
@@ -62,7 +62,7 @@ export function Slip({ request, approvals, qr }: { request: NocRequest | null; a
               <Line
                 key={approval.id}
                 title={approval.stage === "subject" ? `${approval.subject_code} ${approval.subject_name}` : STAGE_LABEL[approval.stage]}
-                who={approval.approver_name || approval.approver_email}
+                who={decidedBy(approval)}
               >
                 <Stamp approval={approval} current={approval.stage === waiting} index={index} />
               </Line>

@@ -6,7 +6,7 @@ import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createUserClient } from "@/lib/supabase/server";
 import { STATUS_LABEL, type Approval, type NocRequest, type RequestStatus } from "@/lib/types";
-import { currentStage } from "@/lib/workflow";
+import { currentStage, decidedBy } from "@/lib/workflow";
 
 export const metadata: Metadata = { title: "Department" };
 
@@ -23,16 +23,17 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
   const supabase = await createUserClient();
   let query = supabase
     .from("noc_requests")
-    .select("*, exam_windows(name), approvals(*)", { count: "exact" })
-    .eq("department", user.department!);
+    .select("*, exam_windows(name), approvals(*)", { count: "exact" });
+  if (user.role !== "admin") query = query.eq("department", user.department!);
   if (status) query = query.eq("status", status);
   if (search) query = query.or(`usn.ilike.%${search}%,student_name.ilike.%${search}%`);
   const statuses = Object.keys(STATUS_LABEL) as RequestStatus[];
   const [result, ...countResults] = await Promise.all([
     query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
-    ...statuses.map((s) =>
-      supabase.from("noc_requests").select("id", { count: "exact", head: true }).eq("department", user.department!).eq("status", s),
-    ),
+    ...statuses.map((s) => {
+      const count = supabase.from("noc_requests").select("id", { count: "exact", head: true }).eq("status", s);
+      return user.role === "admin" ? count : count.eq("department", user.department!);
+    }),
   ]);
   const counts = statuses.map((s, i) => {
     unwrap(countResults[i]);
@@ -45,8 +46,8 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
 
   return (
     <Page
-      title={`${user.department} requests`}
-      lead="Every NOC request in your department, and whom each one is waiting for."
+      title={`${user.role === "admin" ? "All" : user.department} requests`}
+      lead={`Every NOC request${user.role === "admin" ? "" : " in your department"}, and whom each one is waiting for.`}
     >
       <Stages counts={counts} selected={status} />
       <form className="flex flex-wrap items-end gap-3">
@@ -140,7 +141,7 @@ function WaitingFor({ row }: { row: Row }) {
   if (stopped.length > 0) {
     return stopped.map((a) => (
       <span key={a.id} className="block">
-        {a.decision === "hold" ? "Student, held" : "Rejected"} by {a.approver_name || a.approver_email}: {a.reason}
+        {a.decision === "hold" ? "Student, held" : "Rejected"} by {decidedBy(a)}: {a.reason}
       </span>
     ));
   }

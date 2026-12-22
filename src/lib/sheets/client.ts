@@ -1,7 +1,7 @@
 import "server-only";
 import { createSign } from "node:crypto";
 import { requireEnv } from "@/lib/env";
-import type { Rows, SheetTabs } from "./parse";
+import type { Rows } from "./parse";
 
 const API = process.env.GOOGLE_SHEETS_API_BASE ?? "https://sheets.googleapis.com";
 
@@ -71,7 +71,7 @@ async function get(path: string): Promise<unknown> {
       throw new SheetError("Google Sheets is busy right now. Try again in a minute.");
     }
     if (response.status === 403 || response.status === 404) {
-      throw new SheetError(`The section sheet cannot be opened. Share it as Viewer with ${serviceAccountEmail()}.`);
+      throw new SheetError(`The attendance sheet cannot be opened. Share it as Viewer with ${serviceAccountEmail()}.`);
     }
     throw new Error(`Google Sheets answered ${response.status}: ${await response.text()}`);
   }
@@ -84,27 +84,12 @@ export async function listTabs(sheetId: string): Promise<string[]> {
   return data.sheets.map((sheet) => sheet.properties.title);
 }
 
-async function readTabs(sheetId: string, tabs: string[]): Promise<Rows[]> {
+/** Reads one tab of a section's attendance sheet. */
+export async function readTab(section: { sheet_id: string; sheet_tab: string }): Promise<Rows> {
   // UNFORMATTED_VALUE avoids "74.6" shown as "75".
   const query = new URLSearchParams({ valueRenderOption: "UNFORMATTED_VALUE" });
-  // Wide, because every subject in an attendance sheet takes two columns.
-  for (const tab of tabs) query.append("ranges", `'${tab.replaceAll("'", "''")}'!A:CZ`);
-  const data = (await get(`${encodeURIComponent(sheetId)}/values:batchGet?${query}`)) as {
-    valueRanges: { values?: Rows }[];
-  };
-  return data.valueRanges.map((range) => range.values ?? []);
-}
-
-/** Reads the department's attendance sheet and the section's contacts sheet together. */
-export async function readSection(section: {
-  sheet_id: string;
-  sheet_tab: string;
-  contacts_sheet_id: string;
-  has_electives: boolean;
-}): Promise<SheetTabs> {
-  const [[attendance], [students, faculty, electives]] = await Promise.all([
-    readTabs(section.sheet_id, [section.sheet_tab]),
-    readTabs(section.contacts_sheet_id, ["Students", "Faculty", ...(section.has_electives ? ["Electives"] : [])]),
-  ]);
-  return { attendance, students, faculty, electives: section.has_electives ? electives : null };
+  // Wide, because every subject takes two columns.
+  const range = encodeURIComponent(`'${section.sheet_tab.replaceAll("'", "''")}'!A:CZ`);
+  const data = (await get(`${encodeURIComponent(section.sheet_id)}/values/${range}?${query}`)) as { values?: Rows };
+  return data.values ?? [];
 }

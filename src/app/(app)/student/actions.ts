@@ -19,7 +19,7 @@ export async function findMyUsn(): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireRole("student");
     const section = await linkStudent(user);
-    if (!section) throw new UserError(`${user.email} is not in any section sheet yet. Ask your class teacher to add it.`);
+    if (!section) throw new UserError(`${user.email} is not in any section yet. Ask your class teacher to have the admin add it.`);
     revalidatePath("/student");
     return "Found you.";
   });

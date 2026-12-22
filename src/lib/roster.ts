@@ -1,8 +1,9 @@
 import "server-only";
 import { unwrap, UserError } from "./action";
 import type { User } from "./auth";
-import { readSection, SheetError } from "./sheets/client";
-import { issuesFor, parseSection, subjectsFor, type ParseResult } from "./sheets/parse";
+import { facultyMissing, isComplete, subjectsWithEmails, CLASS_TEACHER, type Contacts, type StudentContact } from "./contacts";
+import { readTab } from "./sheets/client";
+import { nameKey, parseStatement, type Statement } from "./sheets/parse";
 import { createServiceClient } from "./supabase/service";
 
 export interface Section {
@@ -12,84 +13,55 @@ export interface Section {
   name: string;
   sheet_id: string;
   sheet_tab: string;
-  contacts_sheet_id: string;
-  has_electives: boolean;
+  contacts: Contacts;
 }
 
-// Sign-ins look through every section, so a class arriving together would use up
-// Google's per-minute allowance. A minute-old roster is fine for finding a USN;
-// applying always reads the sheet fresh.
-const ROSTER_TTL_MS = 60_000;
-const rosters = new Map<string, { at: number; result: Promise<ParseResult> }>();
-
-function recentRoster(section: Section): Promise<ParseResult> {
-  const cached = rosters.get(section.id);
-  if (cached && Date.now() - cached.at < ROSTER_TTL_MS) return cached.result;
-  const result = readSection(section).then(parseSection);
-  rosters.set(section.id, { at: Date.now(), result });
-  result.catch(() => rosters.delete(section.id));
-  return result;
+/** Reads the attendance sheet now. Throws if its layout is not usable. */
+export async function readStatement(section: Pick<Section, "sheet_id" | "sheet_tab">): Promise<Statement> {
+  const { statement, issues } = parseStatement(await readTab(section));
+  if (issues.length > 0) throw new UserError("The attendance sheet needs fixing first:", issues);
+  return statement;
 }
 
-/** Finds the student's email in the section sheets and stores their USN and section. */
-export async function linkStudent(user: Pick<User, "id" | "email">): Promise<Section | null> {
+/** Finds the student's email in the newest section that has it, and stores their USN and section. */
+export async function linkStudent(user: Pick<User, "id" | "email">): Promise<{ section: Section; key: string; contact: StudentContact } | null> {
   const service = createServiceClient();
   const sections: Section[] = unwrap(await service.from("sections").select().order("created_at", { ascending: false })) ?? [];
-  const results = await Promise.allSettled(sections.map(recentRoster));
-  for (const [i, result] of results.entries()) {
-    if (result.status === "rejected") continue;
-    const student = result.value.sheet.students.find((s) => s.email === user.email);
-    if (!student) continue;
-    const { error } = await service
-      .from("profiles")
-      .update({ usn: student.usn, section_id: sections[i].id, full_name: student.name })
-      .eq("id", user.id);
-    if (error?.code === "23505") throw new UserError(`USN ${student.usn} is already linked to another account. Ask the admin.`);
+  for (const section of sections) {
+    const found = Object.entries(section.contacts.students).find(([, s]) => s.email === user.email && isComplete(s));
+    if (!found) continue;
+    const [key, contact] = found;
+    const { error } = await service.from("profiles").update({ usn: contact.usn, section_id: section.id }).eq("id", user.id);
+    if (error?.code === "23505") throw new UserError(`USN ${contact.usn} is already linked to another account. Ask the admin.`);
     unwrap({ data: null, error });
-    return sections[i];
+    return { section, key, contact };
   }
-  const failure = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
-  // "Not found" would be misleading when some sheets could not be read at all.
-  if (failure) throw failure.reason instanceof SheetError ? failure.reason : new Error("Reading a section sheet failed", { cause: failure.reason });
   return null;
 }
 
-/** Reads the student's section sheet now and submits what it says. Returns the request id. */
+/** Reads the student's attendance now and submits what it says. Returns the request id. */
 export async function applyForNoc(user: User): Promise<string> {
-  const service = createServiceClient();
-  const own = user.sectionId
-    ? (unwrap(await service.from("sections").select().eq("id", user.sectionId).maybeSingle()) as Section | null)
-    : null;
+  const link = await linkStudent(user);
+  if (!link) throw new UserError(`${user.email} is not in any section yet. Ask your class teacher to have the admin add it.`);
+  const { section, key, contact } = link;
 
-  let section = own;
-  let result = section && parseSection(await readSection(section));
-  let student = result?.sheet.students.find((s) => s.email === user.email);
-  if (!student) {
-    // New semester, new sheet: look for the student again before giving up.
-    section = await linkStudent(user);
-    result = section && parseSection(await readSection(section));
-    student = result?.sheet.students.find((s) => s.email === user.email);
-  }
-  if (!section || !result || !student) {
-    throw new UserError(`${user.email} is not in any section sheet. Ask your class teacher to add it.`);
-  }
-
-  const issues = issuesFor(result, student.usn);
-  if (issues.length > 0) {
-    throw new UserError("Your section sheet has a problem. Send this to your class teacher:", issues);
-  }
-  if (student.usn !== user.usn) {
-    unwrap(await service.from("profiles").update({ usn: student.usn }).eq("id", user.id));
+  const statement = await readStatement(section);
+  const student = statement.students.find((s) => nameKey(s.name) === key);
+  if (!student) throw new UserError("Your name is not in the latest attendance sheet. Tell your class teacher.");
+  if (student.attendance === null) throw new UserError("Your Final Attendance is empty in the attendance sheet. Tell your class teacher.");
+  const missing = facultyMissing(statement, section.contacts);
+  if (missing.length > 0) {
+    throw new UserError("Your section is not ready yet. Ask the admin to add the email of:", missing);
   }
 
   return unwrap(
-    await service.rpc("submit_application", {
+    await createServiceClient().rpc("submit_application", {
       p_student: user.id,
       p_name: student.name,
       p_attendance: student.attendance,
-      p_class_teacher: result.sheet.classTeacherEmail,
-      p_mentor: student.mentorEmail,
-      p_subjects: subjectsFor(result.sheet, student.usn),
+      p_class_teacher: section.contacts.faculty[nameKey(CLASS_TEACHER)],
+      p_mentor: contact.mentorEmail,
+      p_subjects: subjectsWithEmails(statement, section.contacts),
     }),
   );
 }

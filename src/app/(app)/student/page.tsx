@@ -22,7 +22,7 @@ export default async function StudentPage() {
       <section className="panel max-w-xl">
         <h1>We could not find your USN</h1>
         <p className="mt-2">
-          <strong>{user.email}</strong> is not in any section sheet yet. Ask your class teacher to add this exact address, then
+          <strong>{user.email}</strong> is not in any section yet. Ask your class teacher to have the admin add this exact address, then
           look again. Staff members need a role from the admin instead.
         </p>
         <ActionForm action={findMyUsn} className="mt-4">

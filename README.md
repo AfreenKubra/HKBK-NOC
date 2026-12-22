@@ -7,7 +7,7 @@ Next.js 16 on Vercel, Supabase (Postgres, sign-in, files), Google Sheets for att
 
 ## How a request moves
 
-1. **Apply**: the app reads the section sheet live and checks fees. Unpaid fees, or attendance below the condonation
+1. **Apply**: the app reads the attendance sheet live and checks fees. Unpaid fees, or attendance below the condonation
    minimum, make the request *ineligible*. The student can check again while the window is open.
 2. **Condonation**, only below 75%: the student uploads a document, then the class teacher and the HOD decide.
 3. **Subject teachers** (in any order), **class teacher**, **mentor**, **HOD**.
@@ -22,7 +22,8 @@ A hold returns the request to the student and then to the same approver. A rejec
 | `supabase/migrations/…_schema.sql` | Tables, constraints, row-level security |
 | `supabase/migrations/…_transitions.sql` | Every status change, as locked database functions that also write the audit log |
 | `supabase/migrations/…_admin_all_roles.sql` | Lets admins do every role's work |
-| `src/lib/sheets/parse.ts` | Reading and checking a section sheet |
+| `src/lib/sheets/parse.ts` | Reading and checking an attendance sheet |
+| `src/lib/contacts.ts` | Emails, USNs and mentors kept for a section |
 | `src/lib/agent/` | The assistant: tools, redaction, prompt |
 | `src/app/(app)/` | One folder per role's pages |
 
@@ -34,8 +35,8 @@ Differences from the original plan:
   approve comes from the section sheet.
 - An admin can do every role's work, including deciding in place of any approver. The stage order still applies, and the
   certificate, the student's page and the audit log all say when an admin decided.
-- An approver named in a sheet must already be registered staff. Registering or re-checking a sheet as admin does that, so
-  editing a sheet alone never gives anyone approval rights.
+- Approver emails are kept in the app and only an admin can change them, so editing a sheet never gives anyone approval
+  rights.
 
 ## Set up
 
@@ -58,29 +59,23 @@ Differences from the original plan:
    test users you list by hand. Publishing needs a home page and a privacy policy on the Branding page: use
    `https://<your-app>/login` and `https://<your-app>/privacy`.
 2. **Sheets**: enable the Google Sheets API, create a service account and download a JSON key.
-3. Share each section sheet with the service account's email, as Viewer.
+3. Share each attendance sheet with the service account's email, as Viewer.
 
-### 3. Section sheets
+### 3. Attendance sheets
 
-Each section needs two Google Sheets, both shared as Viewer with the service account.
+Each section uses the department's own statement of attendance as it is, shared as Viewer with the service account. The
+app reads its first tab: each student's name and **Final Attendance**, and the subjects, labs, codes and faculty names from
+the table below the students. It finds everything by its heading. A lab that shares its theory paper's code is approved
+separately, as `CODE-LAB`.
 
-**Attendance sheet.** The department's own statement of attendance, used as it is. The app reads its first tab: each
-student's name and **Final Attendance**, and the subjects, labs, codes and faculty names from the table below the students.
-It finds everything by its heading. A lab that shares its theory paper's code is approved separately, as `CODE-LAB`. When
-the next statement comes out, paste its address beside the section and press **Check again**.
+The sheet holds no emails, USNs or mentors. An admin adds those in the app, under **Add emails**, beside the names from the
+sheet. Many students can be pasted at once from a spreadsheet: name, USN, email, mentor email. Where the sheet names no
+faculty for a subject, the app asks for an email for the subject itself.
 
-**Contacts sheet.** What the attendance sheet does not hold. The first row of each tab holds these headers, in any order:
+When the next statement comes out, paste its address beside the section and press **Check again**. Emails stay with the
+names. Case, dots and spacing do not matter, but a name spelled differently needs its details again.
 
-| Tab | Columns |
-| --- | --- |
-| Students | Name, USN, Email, Mentor email |
-| Faculty | Name, Email. One row for each faculty name, and one named `Class teacher` |
-| Electives (optional) | USN, Subject code |
-
-Names link the two sheets. Case, dots and spacing do not matter, but spelling does. Where the attendance sheet names no
-faculty for a subject, add a row to Faculty with the subject's name instead. A subject counts as an elective once its code
-appears in the Electives tab. **An elective that nobody is listed for is treated as a core subject, and its teacher is
-asked for every student.**
+**There is no list of who took which elective yet, so every subject teacher is asked for every student.**
 
 ### 4. Vercel
 
@@ -90,7 +85,8 @@ required ones for pasting; its first lines say how to run it. Then deploy. `verc
 
 ### 5. In the app
 
-Admin: add the HOD, accounts and exam section under **Roles**, then register each section. Accounts: mark fees. Exam
+Admin: add the HOD, accounts and exam section under **Roles**, then register each section and
+add its emails. Accounts: mark fees. Exam
 section: open a window.
 
 ## Know before launch
@@ -102,7 +98,7 @@ section: open a window.
 - **Assistant and age.** The [Gemini API terms](https://ai.google.dev/gemini-api/terms) do not allow use in apps likely to
   be used by under-18s, which can include first-year students. Leave `GEMINI_API_KEY` empty to run without it.
 - **Fees carry over.** "Cleared" stays until accounts change it. Mark students as due again before each new cycle.
-- **Approvers are fixed when a student applies.** Correcting an email in the sheet later does not move a request that is
+- **Approvers are fixed when a student applies.** Correcting an email later does not move a request that is
   already waiting.
 
 ## Develop

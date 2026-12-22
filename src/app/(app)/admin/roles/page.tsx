@@ -24,7 +24,7 @@ export default async function RolesPage() {
       <div>
         <h1>Roles</h1>
         <p className="mt-1 text-soft">
-          Teachers named in a section sheet are added when you register it. Add the HOD, accounts and exam section here. Anyone
+          Teachers and mentors are added when you save their emails in a section. Add the HOD, accounts and exam section here. Anyone
           not listed is a student.
         </p>
       </div>

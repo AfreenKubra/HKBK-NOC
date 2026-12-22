@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
@@ -28,11 +29,11 @@ export default async function AdminPage() {
         <h2>Register a section</h2>
         <p className="mt-1 text-sm text-soft">
           {reader ? (
-            <>First share both sheets as Viewer with <span className="font-mono text-ink">{reader}</span>.</>
+            <>First share the sheet as Viewer with <span className="font-mono text-ink">{reader}</span>.</>
           ) : (
             "Google Sheets is not set up yet: GOOGLE_SERVICE_ACCOUNT_BASE64 is missing."
           )}{" "}
-          Both are checked before they are saved, and everyone named as an approver becomes staff.
+          Use the department&apos;s attendance sheet as it is. You add emails in the next step.
         </p>
         <ActionForm action={registerSection} className="mt-4">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -41,9 +42,6 @@ export default async function AdminPage() {
             <Field name="name" label="Section" placeholder="A" />
             <div className="sm:col-span-3">
               <Field name="sheet" label="Department attendance sheet" placeholder="https://docs.google.com/spreadsheets/d/…" />
-            </div>
-            <div className="sm:col-span-3">
-              <Field name="contacts" label="Contacts sheet (emails, USNs and mentors)" placeholder="https://docs.google.com/spreadsheets/d/…" />
             </div>
           </div>
           <button className="btn mt-4">Check and register</button>
@@ -60,13 +58,11 @@ export default async function AdminPage() {
                   <p className="font-medium">{section.department} semester {section.semester}, section {section.name}</p>
                   <p className="text-sm text-soft">
                     <a className="link" href={`https://docs.google.com/spreadsheets/d/${section.sheet_id}`} target="_blank" rel="noreferrer">Attendance sheet</a>
-                    {", "}
-                    <a className="link" href={`https://docs.google.com/spreadsheets/d/${section.contacts_sheet_id}`} target="_blank" rel="noreferrer">contacts sheet</a>
                     {section.validated_at && `, last checked ${formatDateTime(section.validated_at)}`}
-                    {section.has_electives && ", has electives"}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-start gap-3">
+                  <Link href={`/admin/sections/${section.id}`} className="btn">Add emails</Link>
                   <ActionForm action={recheckSection} className="max-w-md">
                     <input type="hidden" name="id" value={section.id} />
                     <label htmlFor={`sheet-${section.id}`} className="label">New attendance sheet, if there is one</label>

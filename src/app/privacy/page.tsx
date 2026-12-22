@@ -19,8 +19,8 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li>From Google, when you sign in: your name and college email address. The app never sees your password.</li>
             <li>
-              From your section sheet, when you apply: your name, USN, overall attendance, and the names and email
-              addresses of your teachers and mentor.
+              From your department: your name, USN, college email address, overall attendance, and the names and email
+              addresses of your teachers and mentor. These are kept before you apply, so the app can recognise you.
             </li>
             <li>From the accounts section: whether your fees are cleared.</li>
             <li>From you: replies to approvers and any document you upload to request condonation.</li>
@@ -59,7 +59,7 @@ export default function PrivacyPage() {
           <h2>Questions and corrections</h2>
           <p>
             To see, correct or delete your information, contact the college&apos;s exam section. If your attendance or USN
-            is wrong, ask your class teacher to correct the section sheet.
+            is wrong, ask your class teacher to have it corrected.
           </p>
         </section>
 

@@ -4,55 +4,20 @@ import { revalidatePath } from "next/cache";
 import { runAction, unwrap, UserError, type ActionState } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
-import type { Section } from "@/lib/roster";
-import { listTabs, readSection } from "@/lib/sheets/client";
-import { approverEmails, parseSection } from "@/lib/sheets/parse";
+import { readStatement, type Section } from "@/lib/roster";
+import { listTabs } from "@/lib/sheets/client";
+import { progress } from "./progress";
 import { parseSheetId } from "@/lib/sheet-id";
 import { createServiceClient } from "@/lib/supabase/service";
 import { isCollegeEmail, normalizeEmail } from "@/lib/usn";
 
-/** Reads both sheets, refuses them if anything is wrong, and gives their approvers the staff role. */
-async function validateSheets(section: Pick<Section, "sheet_id" | "contacts_sheet_id" | "department">, adminEmail: string) {
-  // The statement of attendance is a file of its own each time, with a single tab.
-  const [[sheetTab], tabs] = await Promise.all([listTabs(section.sheet_id), listTabs(section.contacts_sheet_id)]);
-  const missing = ["Students", "Faculty"].filter((tab) => !tabs.includes(tab));
-  if (missing.length > 0) {
-    throw new UserError(`The contacts sheet has no tab named ${missing.join(" or ")}. Its tabs are: ${tabs.join(", ")}.`);
-  }
-  const hasElectives = tabs.includes("Electives");
-  const { sheet: parsed, issues, withoutContact } = parseSection(
-    await readSection({ ...section, sheet_tab: sheetTab, has_electives: hasElectives }),
-  );
-  if (issues.length > 0) {
-    throw new UserError(`The sheets have ${issues.length} problem${issues.length === 1 ? "" : "s"}. Fix and try again:`, issues.map((i) => i.message));
-  }
-
-  const service = createServiceClient();
-  const emails = approverEmails(parsed);
-  const existing: { email: string; role: string }[] =
-    unwrap(await service.from("staff_roles").select("email, role").in("email", emails)) ?? [];
-  const cannotApprove = existing.filter((row) => !["staff", "hod", "admin"].includes(row.role));
-  if (cannotApprove.length > 0) {
-    throw new UserError(
-      "These approvers hold a role that may not approve NOCs. Change their role or use another address:",
-      cannotApprove.map((row) => `${row.email} (${row.role})`),
-    );
-  }
-  const known = new Set(existing.map((row) => row.email));
-  const added = emails.filter((email) => !known.has(email));
-  if (added.length > 0) {
-    unwrap(
-      await service
-        .from("staff_roles")
-        .insert(added.map((email) => ({ email, role: "staff", department: section.department, assigned_by: adminEmail }))),
-    );
-    await audit(adminEmail, "staff added from sheet", added.join(", "));
-  }
-  const left = withoutContact.length > 0 ? ` Not in the contacts sheet, so unable to apply: ${withoutContact.join(", ")}.` : "";
-  return {
-    checked: { sheet_tab: sheetTab, has_electives: hasElectives, validated_at: new Date().toISOString() },
-    summary: `${parsed.students.length} students, ${parsed.subjects.length} subjects and labs, ${added.length} new staff added.${left}`,
-  };
+/** Finds the sheet's first tab and refuses it if the layout cannot be read. */
+async function checkSheet(address: string) {
+  const sheetId = parseSheetId(address);
+  if (!sheetId) throw new UserError("Paste the address of the attendance sheet.");
+  const [sheetTab] = await listTabs(sheetId);
+  const checked = { sheet_id: sheetId, sheet_tab: sheetTab, validated_at: new Date().toISOString() };
+  return { checked, statement: await readStatement(checked) };
 }
 
 export async function registerSection(_: ActionState, form: FormData): Promise<ActionState> {
@@ -63,46 +28,36 @@ export async function registerSection(_: ActionState, form: FormData): Promise<A
       department: text("department").toUpperCase(),
       semester: Number(text("semester")),
       name: text("name").toUpperCase(),
-      sheet_id: parseSheetId(text("sheet")),
-      contacts_sheet_id: parseSheetId(text("contacts")),
     };
     if (!section.department || !section.name) throw new UserError("Fill in the department and section.");
     if (!Number.isInteger(section.semester) || section.semester < 1 || section.semester > 8) {
       throw new UserError("Semester must be from 1 to 8.");
     }
-    const { sheet_id, contacts_sheet_id } = section;
-    if (!sheet_id || !contacts_sheet_id) throw new UserError("Paste the addresses of both Google Sheets.");
-
-    const { checked, summary } = await validateSheets({ ...section, sheet_id, contacts_sheet_id }, user.email);
-    const result = await createServiceClient()
-      .from("sections")
-      .insert({ ...section, ...checked });
+    const { checked, statement } = await checkSheet(text("sheet"));
+    const result = await createServiceClient().from("sections").insert({ ...section, ...checked });
     if (result.error?.code === "23505") throw new UserError("This section or this sheet is already registered.");
     unwrap(result);
     await audit(user.email, "section registered", `${section.department} ${section.semester}${section.name}`);
     revalidatePath("/admin");
-    return `Registered. ${summary}`;
+    return `Registered with ${statement.students.length} students and ${statement.subjects.length} subjects and labs. Next, press Add emails below.`;
   });
 }
 
-/** Checks a section again, with a newer attendance sheet if one is given. */
+/** Checks a section's sheet again, or moves it to a newer sheet if one is given. Contacts stay. */
 export async function recheckSection(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireRole("admin");
     const service = createServiceClient();
     const section = unwrap(await service.from("sections").select().eq("id", form.get("id")).single()) as Section;
-    const address = String(form.get("sheet") ?? "").trim();
-    const sheetId = address ? parseSheetId(address) : section.sheet_id;
-    if (!sheetId) throw new UserError("Paste the address of the new attendance sheet.");
-    const { checked, summary } = await validateSheets({ ...section, sheet_id: sheetId }, user.email);
-    const result = await service.from("sections").update({ ...checked, sheet_id: sheetId }).eq("id", section.id);
+    const { checked, statement } = await checkSheet(String(form.get("sheet") ?? "").trim() || section.sheet_id);
+    const result = await service.from("sections").update(checked).eq("id", section.id);
     if (result.error?.code === "23505") throw new UserError("Another section already uses this sheet.");
     unwrap(result);
-    if (sheetId !== section.sheet_id) {
+    if (checked.sheet_id !== section.sheet_id) {
       await audit(user.email, "attendance sheet changed", `${section.department} ${section.semester}${section.name}`);
     }
     revalidatePath("/admin");
-    return `No problems. ${summary}`;
+    return `The sheet is fine. ${progress(statement, section.contacts)}`;
   });
 }
 

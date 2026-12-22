@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 interface Message {
   role: "user" | "model";
@@ -47,13 +47,22 @@ export function Chat() {
       <p className="mt-1 text-sm text-soft">
         An AI assistant (Google Gemini) that can see your status but cannot change it. Do not type personal or medical details.
       </p>
-      <div aria-live="polite" className="mt-4 space-y-3 text-sm">
+      <div aria-live="polite" className="mt-4 space-y-3">
         {messages.map((message, i) => (
-          <p key={i} className={message.role === "user" ? "ml-10 text-right font-medium" : "mr-10 whitespace-pre-wrap"}>
+          <p key={i} className={`arrive w-fit rounded-2xl px-4 py-2.5 ${message.role === "user" ? "ml-auto max-w-[85%] bg-pad text-white" : "max-w-[92%] bg-white whitespace-pre-wrap"}`}>
             {message.text}
           </p>
         ))}
-        {busy && <p className="text-soft">Checking your request…</p>}
+        {busy && (
+          <p className="dots text-soft">
+            Checking your request
+            {[0, 1, 2].map((i) => (
+              <span key={i} style={{ "--i": i } as CSSProperties}>
+                .
+              </span>
+            ))}
+          </p>
+        )}
         {problem && <p className="font-medium text-stop">{problem}</p>}
       </div>
       {messages.length === 0 && (

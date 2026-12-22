@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import { ViewTransition } from "react";
 import { ActionForm } from "@/components/action-form";
+import { Stamper } from "@/components/mark";
+import { AttendanceMeter } from "@/components/meter";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -33,23 +37,36 @@ export default async function InboxPage() {
   );
   const order = (list: Item[]) => STAGES.indexOf(list[0].stage);
 
+  const later = pending.length - items.length;
+
   return (
-    <>
-      <div>
-        <h1>To approve</h1>
-        <p className="mt-1 text-soft">
-          {items.length === 0
-            ? "Nothing is waiting for you."
-            : `${items.length} waiting for you.`}
-          {pending.length > items.length && ` ${pending.length - items.length} more will reach you after earlier steps.`}
-        </p>
-      </div>
+    <Page
+      title="To approve"
+      lead={later > 0 && `${later} more will reach you after earlier steps.`}
+      aside={
+        items.length > 0 && (
+          <p className="flex items-baseline gap-3 text-pad-pale">
+            <span key={items.length} className="arrive text-6xl leading-none font-bold text-white tabular-nums">
+              {items.length}
+            </span>
+            waiting for you
+          </p>
+        )
+      }
+    >
+      {items.length === 0 && (
+        <div className="arrive py-6">
+          <Stamper className="w-24" />
+          <p className="mt-4 text-xl font-semibold">Nothing is waiting for you.</p>
+        </div>
+      )}
       {[...groups]
         .sort(([a, listA], [b, listB]) => order(listA) - order(listB) || a.localeCompare(b))
-        .map(([title, list], index) => (
-          <Group key={title} id={`group-${index}`} title={title} items={list} />
+        .map(([title, list]) => (
+          // The title is unique, so a group keeps its rows when the one above it empties.
+          <Group key={title} id={`group-${title.replace(/\W+/g, "-")}`} title={title} items={list} />
         ))}
-    </>
+    </Page>
   );
 }
 
@@ -58,21 +75,25 @@ function Group({ id, title, items }: { id: string; title: string; items: Item[] 
   const bulk = !items[0].stage.startsWith("condonation") && items.length > 1;
   const sorted = [...items].sort((a, b) => a.noc_requests.usn.localeCompare(b.noc_requests.usn));
   return (
-    <section className="panel">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2>{title}</h2>
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-2 border-ink pb-3">
+        <h2>
+          {title} <span className="font-normal text-soft">{items.length}</span>
+        </h2>
         {bulk && (
-          <ActionForm id={id} action={approveSelected} resetOnSuccess={false} className="text-right">
-            <div className="flex items-center gap-4">
+          <ActionForm id={id} action={approveSelected} announce resetOnSuccess={false}>
+            <div className="flex items-center gap-5">
               <SelectAll formId={id} />
               <button className="btn">Approve selected</button>
             </div>
           </ActionForm>
         )}
       </div>
-      <ul className="mt-4 border-t border-ink">
+      <ul>
         {sorted.map((item) => (
-          <Row key={item.id} item={item} bulkForm={bulk ? id : null} />
+          <ViewTransition key={item.id} exit="filed" update="row" default="none">
+            <Row item={item} bulkForm={bulk ? id : null} />
+          </ViewTransition>
         ))}
       </ul>
     </section>
@@ -84,65 +105,75 @@ function Row({ item, bulkForm }: { item: Item; bulkForm: string | null }) {
   const condonation = item.stage.startsWith("condonation");
   const shortage = request.attendance_pct < request.attendance_threshold;
   return (
-    <li className="border-b border-rule py-4">
-      <div className="flex gap-3">
-        {bulkForm && (
+    <li className="flex gap-3 border-b border-rule bg-white py-5">
+      {bulkForm && (
+        <label className="-m-2.5 grid size-11 shrink-0 cursor-pointer place-items-center self-start">
           <input
             type="checkbox"
             form={bulkForm}
             name="approval"
             value={item.id}
             aria-label={`Select ${request.student_name}`}
-            className="mt-1 size-4 accent-pad"
+            className="size-5 cursor-pointer accent-pad"
           />
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="font-medium">{request.student_name}</p>
-          <p className="text-sm text-soft">
-            <span className="font-mono">{request.usn}</span>, {request.department} {request.semester}
-            {request.section_name}, attendance {request.attendance_pct}%
-            {shortage && !condonation && " (condoned)"}
+        </label>
+      )}
+      <div className="grid min-w-0 flex-1 gap-x-8 gap-y-4 md:grid-cols-[minmax(0,1fr)_15rem] lg:grid-cols-[minmax(0,1fr)_15rem_auto]">
+        <div>
+          <p className="text-lg leading-snug font-semibold">{request.student_name}</p>
+          <p className="text-soft">
+            <span className="font-mono text-[0.9375rem]">{request.usn}</span>, {request.department} {request.semester}
+            {request.section_name}
+            {shortage && !condonation && ", shortage condoned"}
           </p>
           {condonation && (
-            <a href={`/api/documents/${request.id}`} target="_blank" rel="noreferrer" className="link mt-1 inline-block text-sm">
+            <a
+              href={`/api/documents/${request.id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="link inline-flex min-h-11 items-center"
+            >
               Open supporting document
             </a>
           )}
           {item.student_response && (
-            <div className="mt-2 border-l-4 border-wait pl-3 text-sm">
-              <p className="text-soft">You put this on hold: {item.reason}</p>
-              <p>Student replied: {item.student_response}</p>
+            <div className="mt-3 max-w-xl rounded-[10px] bg-tint px-4 py-3">
+              <p className="text-sm text-soft">You put this on hold: {item.reason}</p>
+              <p className="mt-1">Student replied: {item.student_response}</p>
             </div>
           )}
-          <div className="mt-3 flex flex-wrap items-start gap-3">
-            <ActionForm action={decide}>
+        </div>
+        <AttendanceMeter value={request.attendance_pct} needed={request.attendance_threshold} floor={request.condonation_floor} />
+        <div className="flex flex-wrap items-start gap-3 md:col-span-2 lg:col-span-1 lg:has-[details[open]]:col-span-full">
+          <ActionForm action={decide} announce>
+            <Ids item={item} />
+            <button name="decision" value="approved" aria-label={`Approve ${request.student_name}`} className="btn px-7">
+              Approve
+            </button>
+          </ActionForm>
+          <details className="group min-w-0 open:basis-full sm:flex-1 sm:open:basis-0">
+            <summary aria-label={`Hold or reject ${request.student_name}`} className="btn btn-quiet w-fit list-none">
+              Hold or reject
+            </summary>
+            <ActionForm action={decide} announce className="max-w-lg pt-4">
               <Ids item={item} />
-              <button name="decision" value="approved" className="btn">
-                Approve
-              </button>
+              <label htmlFor={`reason-${item.id}`} className="label">
+                Reason, shown to the student
+              </label>
+              <textarea id={`reason-${item.id}`} name="reason" rows={3} maxLength={500} required className="field" />
+              <p className="mt-2 text-sm text-soft">
+                Hold sends it back to the student, then to you again. Reject closes it for this exam cycle and cannot be undone.
+              </p>
+              <div className="mt-3 flex gap-3">
+                <button name="decision" value="hold" className="btn btn-quiet">
+                  Hold
+                </button>
+                <button name="decision" value="rejected" className="btn btn-stop">
+                  Reject
+                </button>
+              </div>
             </ActionForm>
-            <details className="min-w-0 flex-1">
-              <summary className="btn btn-quiet w-fit list-none">Hold or reject</summary>
-              <ActionForm action={decide} className="mt-3 max-w-lg">
-                <Ids item={item} />
-                <label htmlFor={`reason-${item.id}`} className="label">
-                  Reason, shown to the student
-                </label>
-                <textarea id={`reason-${item.id}`} name="reason" rows={2} maxLength={500} required className="field" />
-                <p className="mt-2 text-sm text-soft">
-                  Hold sends it back to the student, then to you again. Reject closes it for this exam cycle and cannot be undone.
-                </p>
-                <div className="mt-3 flex gap-3">
-                  <button name="decision" value="hold" className="btn btn-quiet">
-                    Hold
-                  </button>
-                  <button name="decision" value="rejected" className="btn btn-stop">
-                    Reject
-                  </button>
-                </div>
-              </ActionForm>
-            </details>
-          </div>
+          </details>
         </div>
       </div>
     </li>

@@ -5,74 +5,367 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-plex-sans);
+  --font-sans: var(--font-archivo);
   --font-mono: var(--font-plex-mono);
 }
 
 @theme {
-  --color-desk: #eceff0;
-  --color-sheet: #ffffff;
-  --color-ink: #17212b;
-  --color-soft: #55626e;
-  --color-rule: #cbd3d8;
-  /* Stamp-pad colours: the accent and the three decisions. */
-  --color-pad: #3a3f9f;
-  --color-pad-deep: #2c3080;
-  --color-pass: #1b6844;
-  --color-wait: #865300;
-  --color-stop: #a32626;
+  --color-paper: #ffffff;
+  /* The flat field behind forms. */
+  --color-tint: #f2f3f7;
+  --color-ink: #12182b;
+  --color-soft: #525a6e;
+  --color-rule: #d5d9e3;
+  --color-edge: #868da0;
+  /* Ballpoint blue: the bands, buttons and links. */
+  --color-pad: #1c3cc6;
+  --color-pad-deep: #132a8f;
+  --color-pad-pale: #cdd7ff;
+  /* The pink copy of a carbon book. Used only where the reader has to do something. */
+  --color-copy: #ffd0dc;
+  --color-copy-deep: #f3a9bc;
+  /* Stamps: the three decisions. */
+  --color-pass: #0b6a40;
+  --color-wait: #8a4a00;
+  --color-stop: #b01f2e;
+
+  --ease-land: cubic-bezier(0.3, 0, 0.2, 1);
+  --ease-arrive: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   body {
-    background: var(--color-desk);
+    background: var(--color-paper);
     color: var(--color-ink);
   }
+  h1,
+  h2 {
+    font-stretch: 112%;
+    text-wrap: balance;
+  }
   h1 {
-    @apply text-2xl font-semibold tracking-tight text-balance;
+    @apply text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl;
   }
   h2 {
-    @apply text-lg font-semibold;
+    @apply text-xl leading-tight font-semibold;
   }
   :focus-visible {
-    outline: 2px solid var(--color-pad);
+    outline: 3px solid var(--color-pad);
     outline-offset: 2px;
+  }
+  .on-colour :focus-visible {
+    outline-color: #fff;
+  }
+  .on-colour .on-paper :focus-visible {
+    outline-color: var(--color-pad);
   }
 }
 
 @layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
+  }
   .panel {
-    @apply rounded-sm border border-rule bg-sheet p-5 sm:p-6;
+    @apply rounded-2xl bg-tint p-5 sm:p-7;
   }
   .field {
-    @apply block w-full rounded-sm border border-[#8996a0] bg-white px-3 py-2 text-base sm:text-sm;
+    @apply block min-h-11 w-full rounded-[10px] border border-edge bg-white px-3 py-2 text-base text-ink;
+  }
+  .field[type="file"] {
+    @apply cursor-pointer file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-tint file:px-3 file:py-1 file:font-medium;
   }
   .label {
-    @apply mb-1 block text-sm font-medium;
+    @apply mb-1.5 block text-sm font-medium;
   }
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center rounded-sm border border-transparent bg-pad px-4 py-2 text-sm font-medium text-white hover:bg-pad-deep disabled:cursor-default disabled:opacity-60;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-transparent bg-pad px-4 py-2 text-base leading-tight font-semibold text-white hover:bg-pad-deep disabled:cursor-default disabled:opacity-60;
+    transition:
+      background-color 150ms,
+      border-color 150ms,
+      scale 120ms;
+  }
+  .btn:active:not(:disabled) {
+    scale: 0.97;
   }
   .btn-quiet {
-    @apply border-[#8996a0] bg-white text-ink hover:bg-desk;
+    @apply border-edge bg-white text-ink hover:border-ink hover:bg-tint;
   }
   .btn-stop {
-    @apply border-stop bg-white text-stop hover:bg-[#fbefef];
+    @apply border-stop bg-white text-stop hover:bg-stop hover:text-white;
+  }
+  .btn-paper {
+    @apply bg-white text-pad-deep hover:bg-pad-pale;
   }
   .link {
     @apply font-medium text-pad underline underline-offset-2 hover:text-pad-deep;
   }
+  .on-colour .link:not(.on-paper *) {
+    @apply text-white hover:text-pad-pale;
+  }
+
+  /* On a phone each row becomes a small record, labelled from data-l. */
   .table {
-    @apply w-full text-left text-sm;
+    @apply w-full text-left text-[0.9375rem];
   }
   .table th {
-    @apply border-b border-ink py-2 pr-4 font-medium text-soft;
+    @apply border-b-2 border-ink py-2 pr-5 text-sm font-medium text-soft;
   }
   .table td {
-    @apply border-b border-rule py-2.5 pr-4 align-top;
+    @apply border-b border-rule py-3 pr-5 align-top;
   }
+  @media (width < 48rem) {
+    .table thead {
+      @apply sr-only;
+    }
+    .table,
+    .table tbody,
+    .table tr {
+      @apply block;
+    }
+    .table tr {
+      @apply border-b border-rule py-3;
+    }
+    .table td {
+      @apply grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 border-0 py-1 pr-0 [overflow-wrap:anywhere];
+    }
+    .table td:empty {
+      @apply hidden;
+    }
+    .table td::before {
+      content: attr(data-l);
+      @apply text-soft;
+    }
+    .table td > * {
+      grid-column: 2;
+    }
+  }
+
+  /* The certificate: a white top copy with the pink copy showing behind it. */
+  .slip {
+    @apply rounded-[4px] bg-white text-ink;
+    box-shadow: 10px 10px 0 var(--color-copy);
+  }
+
   /* A rubber stamp, slightly off square as they always are. */
   .stamp {
-    @apply inline-block -rotate-2 rounded-[3px] border-2 px-2 py-0.5 font-mono text-xs font-semibold tracking-wide whitespace-nowrap uppercase;
+    @apply inline-block rounded-[4px] border-2 px-2 py-0.5 text-sm leading-snug font-bold whitespace-nowrap;
+    font-stretch: 88%;
+    rotate: -3deg;
+  }
+  li:nth-child(3n + 2) .stamp {
+    rotate: 2deg;
+  }
+  li:nth-child(3n) .stamp {
+    rotate: -1.5deg;
+  }
+  .stamp-big {
+    @apply border-4 px-5 py-2 text-3xl sm:text-4xl;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* Motion. Each move says that something was signed, filed or has arrived. */
+@media (prefers-reduced-motion: no-preference) {
+  .stamp {
+    animation: stamp-land 280ms var(--ease-land) backwards;
+    animation-delay: calc(120ms + var(--i, 0) * 70ms);
+  }
+  .meter-fill {
+    transform-origin: left;
+    animation: meter-fill 700ms var(--ease-arrive) backwards 150ms;
+  }
+  .qr-part {
+    animation: qr-part 200ms linear backwards;
+    animation-delay: calc(var(--qr-start, 500ms) + var(--i) * 45ms);
+  }
+  .arrive {
+    animation: arrive 450ms var(--ease-arrive) backwards;
+  }
+  .toast {
+    animation: arrive 260ms var(--ease-arrive);
+  }
+  .dots span {
+    animation: dot 1s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 140ms);
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size 240ms var(--ease-arrive),
+      content-visibility 240ms allow-discrete;
+  }
+  @supports (interpolate-size: allow-keywords) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+
+  /* The sample on the sign-in page: one stamp works down five rows of --row height. */
+  .sample .stamp {
+    animation-duration: 1ms;
+    animation-delay: calc(880ms + var(--i) * 560ms);
+  }
+  .sample .qr-part {
+    --qr-start: 3700ms;
+  }
+  .stamper {
+    animation:
+      stamper-in 400ms var(--ease-arrive) 300ms backwards,
+      stamper-down 2800ms linear 700ms both,
+      stamper-out 350ms ease-in 3450ms forwards;
+  }
+  .stamper svg {
+    animation: stamper-press 560ms ease-in-out 700ms 5 both;
+  }
+}
+
+/* With motion off the sample is simply finished, so the tool has no job. */
+@media (prefers-reduced-motion: reduce) {
+  .stamper {
+    display: none;
+  }
+}
+
+@keyframes stamp-land {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+@keyframes meter-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes qr-part {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes stamper-in {
+  from {
+    opacity: 0;
+    translate: 40px -40px;
+  }
+}
+@keyframes stamper-out {
+  to {
+    opacity: 0;
+    translate: 60px -60px;
+  }
+}
+/* Rests on each row while the press below plays, then moves on to the next. */
+@keyframes stamper-down {
+  0%,
+  13% {
+    transform: translateY(0);
+  }
+  20%,
+  33% {
+    transform: translateY(var(--row));
+  }
+  40%,
+  53% {
+    transform: translateY(calc(var(--row) * 2));
+  }
+  60%,
+  73% {
+    transform: translateY(calc(var(--row) * 3));
+  }
+  80%,
+  100% {
+    transform: translateY(calc(var(--row) * 4));
+  }
+}
+@keyframes stamper-press {
+  0%,
+  65%,
+  100% {
+    transform: translateY(-22px);
+  }
+  28%,
+  38% {
+    transform: translateY(0);
+  }
+}
+
+/* Moves between pages and rows leaving a list, through React's ViewTransition. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+::view-transition-group(.nav-mark) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-arrive);
+  z-index: 20;
+}
+::view-transition-old(.page) {
+  animation: vt-fade 120ms ease-in reverse both;
+}
+::view-transition-new(.page) {
+  animation:
+    vt-fade 200ms ease-out 100ms both,
+    vt-rise 350ms var(--ease-arrive) 100ms both;
+}
+::view-transition-old(.filed) {
+  animation: vt-file 320ms var(--ease-land) both;
+}
+::view-transition-group(.row) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-arrive);
+}
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-rise {
+  from {
+    transform: translateY(12px);
+  }
+}
+@keyframes vt-file {
+  to {
+    opacity: 0;
+    transform: translateX(64px) rotate(1deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

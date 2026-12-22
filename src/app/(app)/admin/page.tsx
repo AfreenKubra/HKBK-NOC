@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
@@ -22,25 +23,24 @@ export default async function AdminPage() {
   const reader = serviceAccountEmail();
 
   return (
-    <>
-      <h1>Sections and rules</h1>
+    <Page title="Sections and rules">
       <section className="panel">
         <h2>Register a section sheet</h2>
-        <p className="mt-1 text-sm text-soft">
+        <p className="mt-2 max-w-3xl text-soft">
           {reader ? (
-            <>First share the sheet as Viewer with <span className="font-mono text-ink">{reader}</span>.</>
+            <>First share the sheet as Viewer with <span className="font-mono text-[0.9375rem] [overflow-wrap:anywhere] text-ink">{reader}</span>.</>
           ) : (
             "Google Sheets is not set up yet: GOOGLE_SERVICE_ACCOUNT_BASE64 is missing."
           )}{" "}
           The sheet is checked before it is saved, and everyone it names as an approver becomes staff.
         </p>
         <ActionForm action={registerSection} className="mt-4">
-          <div className="grid gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Field name="department" label="Department" placeholder="AIML" />
             <Field name="semester" label="Semester" type="number" min={1} max={8} />
             <Field name="name" label="Section" placeholder="A" />
             <Field name="sheet_tab" label="Students tab" defaultValue="Students" />
-            <div className="sm:col-span-4">
+            <div className="col-span-full">
               <Field name="sheet" label="Google Sheet address" placeholder="https://docs.google.com/spreadsheets/d/…" />
             </div>
           </div>
@@ -49,13 +49,13 @@ export default async function AdminPage() {
       </section>
 
       {sections.length > 0 && (
-        <section className="panel">
+        <section>
           <h2>Registered sections</h2>
-          <ul className="mt-3 border-t border-ink">
+          <ul className="mt-3 border-t-2 border-ink">
             {sections.map((section) => (
               <li key={section.id} className="flex flex-wrap items-start justify-between gap-4 border-b border-rule py-4">
                 <div>
-                  <p className="font-medium">{section.department} semester {section.semester}, section {section.name}</p>
+                  <p className="text-lg font-semibold">{section.department} semester {section.semester}, section {section.name}</p>
                   <p className="text-sm text-soft">
                     <a className="link" href={`https://docs.google.com/spreadsheets/d/${section.sheet_id}`} target="_blank" rel="noreferrer">Open sheet</a>
                     {section.validated_at && `, last checked ${formatDateTime(section.validated_at)}`}
@@ -67,7 +67,7 @@ export default async function AdminPage() {
                     <input type="hidden" name="id" value={section.id} />
                     <button className="btn btn-quiet">Check again</button>
                   </ActionForm>
-                  <ActionForm action={removeSection} confirm="Remove this section? Its students cannot apply until it is registered again. Existing requests stay.">
+                  <ActionForm action={removeSection} announce confirm="Remove this section? Its students cannot apply until it is registered again. Existing requests stay.">
                     <input type="hidden" name="id" value={section.id} />
                     <button className="btn btn-stop">Remove</button>
                   </ActionForm>
@@ -88,7 +88,7 @@ export default async function AdminPage() {
           <button className="btn mt-4">Save rules</button>
         </ActionForm>
       </section>
-    </>
+    </Page>
   );
 }
 

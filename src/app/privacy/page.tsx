@@ -40,7 +40,8 @@ export default function PrivacyPage() {
           <h2>Who can see it</h2>
           <p>
             You, the staff who approve your application, your HOD, the accounts and exam sections for their part of the
-            work, and the app&apos;s administrators.
+            work, and the app&apos;s administrators. Administrators can open every application, including condonation
+            documents, and can act in place of any approver. The app records when they do.
           </p>
         </section>
 

@@ -13,6 +13,13 @@ export function isActionable(
   return all.every((other) => STAGES.indexOf(other.stage) >= order || other.decision === "approved");
 }
 
+/** The approver's name, saying so when an admin decided in their place. */
+export function decidedBy(approval: Pick<Approval, "approver_name" | "approver_email" | "decided_at" | "decided_by">): string {
+  const name = approval.approver_name || approval.approver_email;
+  const byAdmin = approval.decided_at && approval.decided_by && approval.decided_by !== approval.approver_email;
+  return byAdmin ? `Admin, for ${name}` : name;
+}
+
 /** The earliest stage that still has an undecided or held row. */
 export function currentStage(approvals: Pick<Approval, "stage" | "decision">[]): Stage | null {
   return (

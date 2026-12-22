@@ -28,7 +28,7 @@ async function validateSheet(sheet: Pick<Section, "sheet_id" | "sheet_tab" | "de
   const emails = approverEmails(parsed);
   const existing: { email: string; role: string }[] =
     unwrap(await service.from("staff_roles").select("email, role").in("email", emails)) ?? [];
-  const cannotApprove = existing.filter((row) => !["staff", "hod"].includes(row.role));
+  const cannotApprove = existing.filter((row) => !["staff", "hod", "admin"].includes(row.role));
   if (cannotApprove.length > 0) {
     throw new UserError(
       "These approvers hold a role that may not approve NOCs. Change their role or use another address:",

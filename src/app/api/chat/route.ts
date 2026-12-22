@@ -20,7 +20,7 @@ const refuse = (status: number, error: string) => Response.json({ error }, { sta
 
 export async function POST(request: Request) {
   const user = await currentUser();
-  if (user?.role !== "student") return refuse(403, "Only students can use the assistant.");
+  if (!user || !["student", "admin"].includes(user.role)) return refuse(403, "Only students can use the assistant.");
   if (!process.env.GEMINI_API_KEY) return refuse(503, "The assistant is switched off.");
   const body = Body.safeParse(await request.json().catch(() => null));
   if (!body.success) return refuse(400, "Ask a question of up to 500 characters.");

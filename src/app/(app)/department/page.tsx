@@ -4,7 +4,7 @@ import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createUserClient } from "@/lib/supabase/server";
 import { STATUS_LABEL, type Approval, type NocRequest, type RequestStatus } from "@/lib/types";
-import { currentStage } from "@/lib/workflow";
+import { currentStage, decidedBy } from "@/lib/workflow";
 
 export const metadata: Metadata = { title: "Department" };
 
@@ -21,8 +21,8 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
   const supabase = await createUserClient();
   let query = supabase
     .from("noc_requests")
-    .select("*, exam_windows(name), approvals(*)", { count: "exact" })
-    .eq("department", user.department!);
+    .select("*, exam_windows(name), approvals(*)", { count: "exact" });
+  if (user.role !== "admin") query = query.eq("department", user.department!);
   if (status) query = query.eq("status", status);
   if (search) query = query.or(`usn.ilike.%${search}%,student_name.ilike.%${search}%`);
   const result = await query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -34,8 +34,8 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
   return (
     <>
       <div>
-        <h1>{user.department} requests</h1>
-        <p className="mt-1 text-soft">Every NOC request in your department, and whom each one is waiting for.</p>
+        <h1>{user.role === "admin" ? "All" : user.department} requests</h1>
+        <p className="mt-1 text-soft">Every NOC request{user.role !== "admin" && " in your department"}, and whom each one is waiting for.</p>
       </div>
       <form className="flex flex-wrap items-end gap-3">
         <div>
@@ -93,7 +93,7 @@ function WaitingFor({ row }: { row: Row }) {
   if (stopped.length > 0) {
     return stopped.map((a) => (
       <span key={a.id} className="block">
-        {a.decision === "hold" ? "Student, held" : "Rejected"} by {a.approver_name || a.approver_email}: {a.reason}
+        {a.decision === "hold" ? "Student, held" : "Rejected"} by {decidedBy(a)}: {a.reason}
       </span>
     ));
   }

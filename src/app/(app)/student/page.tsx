@@ -7,7 +7,7 @@ import { formatDateTime } from "@/lib/format";
 import { loadStudentRequest } from "@/lib/student";
 import { createUserClient } from "@/lib/supabase/server";
 import { STAGE_LABEL } from "@/lib/types";
-import { canRecheck, nextSteps, STAGE_ROLE } from "@/lib/workflow";
+import { canRecheck, decidedBy, nextSteps, STAGE_ROLE } from "@/lib/workflow";
 import { answerHold, apply, findMyUsn, uploadCondonation } from "./actions";
 import { Chat } from "./chat";
 
@@ -134,7 +134,7 @@ export default async function StudentPage() {
                     <p className="font-medium">
                       {approval.stage === "subject" ? `${approval.subject_code} ${approval.subject_name}` : STAGE_LABEL[approval.stage]}
                     </p>
-                    <p className="text-sm text-soft">{approval.approver_name || approval.approver_email}</p>
+                    <p className="text-sm text-soft">{decidedBy(approval)}</p>
                   </div>
                   <Stamp approval={approval} />
                 </li>

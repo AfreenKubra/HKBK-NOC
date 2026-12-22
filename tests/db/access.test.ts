@@ -44,16 +44,19 @@ describe("who can read requests", () => {
     expect(await visible(staff.hod)).toEqual([ashaRequest, bilalRequest].sort());
     expect(await visible(staff.otherHod)).toEqual([]);
   });
-  it("shows accounts and admin no requests, and the exam section only issued ones", async () => {
+  it("shows accounts no requests, the exam section only issued ones, and an admin all of them", async () => {
     expect(await visible(staff.accounts)).toEqual([]);
-    expect(await visible(staff.admin)).toEqual([]);
+    expect(await visible(staff.admin)).toEqual(expect.arrayContaining([ashaRequest, bilalRequest]));
+    expect((await must(staff.admin.client.from("approvals").select("id").eq("request_id", ashaRequest))).length).toBeGreaterThan(1);
     expect(await visible(staff.exam)).not.toContain(ashaRequest);
   });
-  it("shows only the admin the audit log, and only accounts everyone's fees", async () => {
+  it("shows only the admin the audit log, and only accounts and admin everyone's fees", async () => {
     expect(await must(asha.client.from("audit_log").select())).toHaveLength(0);
     expect((await must(staff.admin.client.from("audit_log").select().limit(5))).length).toBeGreaterThan(0);
     expect(await must(asha.client.from("fee_status").select())).toHaveLength(1);
-    expect((await must(staff.accounts.client.from("fee_status").select())).length).toBeGreaterThan(1);
+    for (const who of [staff.accounts, staff.admin]) {
+      expect((await must(who.client.from("fee_status").select())).length).toBeGreaterThan(1);
+    }
   });
   it("shows people only their own notifications", async () => {
     const rows = await must(asha.client.from("notifications").select("user_email"));

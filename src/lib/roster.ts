@@ -12,6 +12,7 @@ export interface Section {
   name: string;
   sheet_id: string;
   sheet_tab: string;
+  contacts_sheet_id: string;
   has_electives: boolean;
 }
 

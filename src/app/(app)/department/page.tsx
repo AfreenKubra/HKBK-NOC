@@ -1,0 +1,105 @@
+import type { Metadata } from "next";
+import { StatusText } from "@/components/stamp";
+import { unwrap } from "@/lib/action";
+import { requireRole } from "@/lib/auth";
+import { createUserClient } from "@/lib/supabase/server";
+import { STATUS_LABEL, type Approval, type NocRequest, type RequestStatus } from "@/lib/types";
+import { currentStage } from "@/lib/workflow";
+
+export const metadata: Metadata = { title: "Department" };
+
+const PAGE_SIZE = 100;
+type Row = NocRequest & { exam_windows: { name: string }; approvals: Approval[] };
+
+export default async function DepartmentPage({ searchParams }: PageProps<"/department">) {
+  const user = await requireRole("hod");
+  const params = await searchParams;
+  const status = typeof params.status === "string" && params.status in STATUS_LABEL ? (params.status as RequestStatus) : "";
+  const search = typeof params.q === "string" ? params.q.replace(/[^\p{L}\p{N} ]/gu, "").trim() : "";
+  const page = Math.max(1, Number.parseInt(String(params.page ?? "1"), 10) || 1);
+
+  const supabase = await createUserClient();
+  let query = supabase
+    .from("noc_requests")
+    .select("*, exam_windows(name), approvals(*)", { count: "exact" })
+    .eq("department", user.department!);
+  if (status) query = query.eq("status", status);
+  if (search) query = query.or(`usn.ilike.%${search}%,student_name.ilike.%${search}%`);
+  const result = await query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  // PGRST103: a page past the end.
+  const rows = (result.error?.code === "PGRST103" ? [] : unwrap(result)) as Row[];
+  const total = result.count ?? 0;
+  const pageLink = (to: number) => `/department?${new URLSearchParams({ status, q: search, page: String(to) })}`;
+
+  return (
+    <>
+      <div>
+        <h1>{user.department} requests</h1>
+        <p className="mt-1 text-soft">Every NOC request in your department, and whom each one is waiting for.</p>
+      </div>
+      <form className="flex flex-wrap items-end gap-3">
+        <div>
+          <label htmlFor="q" className="label">Name or USN</label>
+          <input id="q" name="q" defaultValue={search} className="field" />
+        </div>
+        <div>
+          <label htmlFor="status" className="label">Status</label>
+          <select id="status" name="status" defaultValue={status} className="field">
+            <option value="">All</option>
+            {Object.entries(STATUS_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </div>
+        <button className="btn btn-quiet">Show</button>
+      </form>
+      <section className="panel overflow-x-auto">
+        {rows.length === 0 ? (
+          <p>No requests match.</p>
+        ) : (
+          <table className="table">
+            <thead>
+              <tr><th>Student</th><th>Section</th><th>Attendance</th><th>Status</th><th>Waiting for</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <span className="font-medium">{row.student_name}</span>
+                    <span className="block font-mono text-soft">{row.usn}</span>
+                  </td>
+                  <td>{row.semester}{row.section_name}</td>
+                  <td>{row.attendance_pct}%</td>
+                  <td><StatusText status={row.status} /><span className="block text-soft">{row.exam_windows.name}</span></td>
+                  <td><WaitingFor row={row} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      <nav aria-label="Pages" className="flex items-center gap-4 text-sm">
+        {page > 1 && <a className="link" href={pageLink(page - 1)}>Previous</a>}
+        <span className="text-soft">{total} in total</span>
+        {page * PAGE_SIZE < total && <a className="link" href={pageLink(page + 1)}>Next</a>}
+      </nav>
+    </>
+  );
+}
+
+function WaitingFor({ row }: { row: Row }) {
+  if (["approved", "hall_ticket_issued"].includes(row.status)) return null;
+  const stopped = row.approvals.filter((a) => a.decision === "hold" || a.decision === "rejected");
+  if (stopped.length > 0) {
+    return stopped.map((a) => (
+      <span key={a.id} className="block">
+        {a.decision === "hold" ? "Student, held" : "Rejected"} by {a.approver_name || a.approver_email}: {a.reason}
+      </span>
+    ));
+  }
+  if (row.status === "ineligible" || (row.status === "condonation_pending" && !row.condonation_doc_path)) return "Student";
+  const stage = currentStage(row.approvals);
+  return row.approvals
+    .filter((a) => a.stage === stage && a.decision === "pending")
+    .map((a) => <span key={a.id} className="block">{a.approver_name || a.approver_email}</span>);
+}

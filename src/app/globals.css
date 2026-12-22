@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+}
+
+@theme {
+  --color-desk: #eceff0;
+  --color-sheet: #ffffff;
+  --color-ink: #17212b;
+  --color-soft: #55626e;
+  --color-rule: #cbd3d8;
+  /* Stamp-pad colours: the accent and the three decisions. */
+  --color-pad: #3a3f9f;
+  --color-pad-deep: #2c3080;
+  --color-pass: #1b6844;
+  --color-wait: #865300;
+  --color-stop: #a32626;
+}
+
+@layer base {
+  body {
+    background: var(--color-desk);
+    color: var(--color-ink);
+  }
+  h1 {
+    @apply text-2xl font-semibold tracking-tight text-balance;
+  }
+  h2 {
+    @apply text-lg font-semibold;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-pad);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-sm border border-rule bg-sheet p-5 sm:p-6;
+  }
+  .field {
+    @apply block w-full rounded-sm border border-[#8996a0] bg-white px-3 py-2 text-base sm:text-sm;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium;
+  }
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center rounded-sm border border-transparent bg-pad px-4 py-2 text-sm font-medium text-white hover:bg-pad-deep disabled:cursor-default disabled:opacity-60;
+  }
+  .btn-quiet {
+    @apply border-[#8996a0] bg-white text-ink hover:bg-desk;
+  }
+  .btn-stop {
+    @apply border-stop bg-white text-stop hover:bg-[#fbefef];
+  }
+  .link {
+    @apply font-medium text-pad underline underline-offset-2 hover:text-pad-deep;
+  }
+  .table {
+    @apply w-full text-left text-sm;
+  }
+  .table th {
+    @apply border-b border-ink py-2 pr-4 font-medium text-soft;
+  }
+  .table td {
+    @apply border-b border-rule py-2.5 pr-4 align-top;
+  }
+  /* A rubber stamp, slightly off square as they always are. */
+  .stamp {
+    @apply inline-block -rotate-2 rounded-[3px] border-2 px-2 py-0.5 font-mono text-xs font-semibold tracking-wide whitespace-nowrap uppercase;
+  }
+}

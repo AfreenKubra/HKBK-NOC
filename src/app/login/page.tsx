@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { signIn } from "./actions";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -27,6 +28,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <input type="hidden" name="next" value={typeof next === "string" ? next : ""} />
           <button className="btn w-full">Sign in with your college Google account</button>
         </form>
+        <p className="mt-4 text-sm">
+          <Link href="/privacy" className="link">
+            How your information is used
+          </Link>
+        </p>
       </div>
     </main>
   );

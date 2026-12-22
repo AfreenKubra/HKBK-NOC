@@ -52,7 +52,8 @@ Differences from the original plan:
 1. **Sign-in**: create an OAuth client (Web application) with the redirect address Supabase shows on its Google provider
    page, and put the client ID and secret there. On the consent screen, choose *Internal* if the project belongs to the
    college's Google Workspace. If it does not, choose *External* and publish it, because an app in *Testing* only admits
-   test users you list by hand.
+   test users you list by hand. Publishing needs a home page and a privacy policy on the Branding page: use
+   `https://<your-app>/login` and `https://<your-app>/privacy`.
 2. **Sheets**: enable the Google Sheets API, create a service account and download a JSON key.
 3. Share each section sheet with the service account's email, as Viewer.
 

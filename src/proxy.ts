@@ -25,7 +25,8 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
 
   const { pathname, search } = request.nextUrl;
-  if (!data?.claims && !pathname.startsWith("/login") && !pathname.startsWith("/auth")) {
+  const isPublic = ["/login", "/auth", "/privacy"].some((path) => pathname.startsWith(path));
+  if (!data?.claims && !isPublic) {
     const login = new URL("/login", request.url);
     // A staff member who scans a QR code signed out should land back on it.
     if (pathname !== "/") login.searchParams.set("next", pathname + search);

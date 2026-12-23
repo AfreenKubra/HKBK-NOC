@@ -4,6 +4,11 @@ export function normalizeUsn(value: string): string {
   return value.replace(/\s+/g, "").toUpperCase();
 }
 
+/** Students loaded from an attendance statement have a stand-in here until their USN is added. */
+export function showUsn(usn: string): string {
+  return usn.startsWith("PENDING-") ? "USN not added yet" : usn;
+}
+
 export function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
 }

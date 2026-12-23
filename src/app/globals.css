@@ -138,6 +138,12 @@
     .table td > * {
       grid-column: 2;
     }
+    .table td:not([data-l]) {
+      @apply block;
+    }
+    .table td:not([data-l])::before {
+      content: none;
+    }
   }
 
   /* The certificate: a white top copy with the pink copy showing behind it. */

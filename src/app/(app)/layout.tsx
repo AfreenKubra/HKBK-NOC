@@ -8,9 +8,13 @@ import type { Role } from "@/lib/types";
 
 const NAV: Record<Role, { href: string; label: string }[]> = {
   student: [],
-  staff: [],
+  staff: [
+    { href: "/inbox", label: "To approve" },
+    { href: "/teach", label: "Attendance" },
+  ],
   hod: [
     { href: "/inbox", label: "To approve" },
+    { href: "/teach", label: "Attendance" },
     { href: "/department", label: "Department" },
   ],
   accounts: [],
@@ -20,7 +24,10 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   ],
   admin: [
     { href: "/admin", label: "Sections" },
-    { href: "/admin/roles", label: "Roles" },
+    { href: "/admin/students", label: "Students" },
+    { href: "/admin/subjects", label: "Subjects" },
+    { href: "/admin/roles", label: "Staff" },
+    { href: "/teach", label: "Attendance" },
     { href: "/inbox", label: "To approve" },
     { href: "/department", label: "All requests" },
     { href: "/accounts", label: "Fees" },

@@ -4,13 +4,13 @@ import { ActionForm } from "@/components/action-form";
 import { Stamper } from "@/components/mark";
 import { AttendanceMeter } from "@/components/meter";
 import { Page } from "@/components/page";
+import { SelectAll } from "@/components/select-all";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
 import { STAGE_LABEL, STAGES, type Approval, type NocRequest } from "@/lib/types";
-import { isActionable } from "@/lib/workflow";
+import { isReached } from "@/lib/workflow";
 import { approveSelected, decide } from "./actions";
-import { SelectAll } from "./select-all";
 
 export const metadata: Metadata = { title: "To approve" };
 export const maxDuration = 60;
@@ -24,19 +24,20 @@ export default async function InboxPage() {
   let query = createServiceClient()
     .from("approvals")
     .select("*, noc_requests!inner(*, approvals(stage, decision))")
-    .eq("decision", "pending")
+    .in("decision", ["pending", "hold"])
     .not("noc_requests.status", "in", "(ineligible,rejected,approved,hall_ticket_issued)");
   // An admin can stand in for any approver, so they see everyone's.
   if (user.role !== "admin") query = query.eq("approver_email", user.email);
-  const pending = unwrap(await query.limit(1000)) as unknown as Item[];
-
-  const items = pending.filter((item) => isActionable(item, item.noc_requests.approvals, item.noc_requests));
+  const open = unwrap(await query.limit(1000)) as unknown as Item[];
+  const reached = open.filter((item) => isReached(item, item.noc_requests.approvals, item.noc_requests));
+  const items = reached.filter((item) => item.decision === "pending");
+  const held = reached.filter((item) => item.decision === "hold");
   const groups = Map.groupBy(items, (item) =>
     item.stage === "subject" ? `${item.subject_code} ${item.subject_name}` : STAGE_LABEL[item.stage],
   );
   const order = (list: Item[]) => STAGES.indexOf(list[0].stage);
 
-  const later = pending.length - items.length;
+  const later = open.length - reached.length;
 
   return (
     <Page
@@ -65,6 +66,33 @@ export default async function InboxPage() {
           // The title is unique, so a group keeps its rows when the one above it empties.
           <Group key={title} id={`group-${title.replace(/\W+/g, "-")}`} title={title} items={list} userEmail={user.email} />
         ))}
+      {held.length > 0 && (
+        <section>
+          <h2>On hold</h2>
+          <p className="mt-1 text-soft">These wait for the student to reply. Approve one yourself if it is already settled.</p>
+          <ul className="mt-4 border-t-2 border-ink">
+            {held.map((item) => (
+              <ViewTransition key={item.id} exit="filed" update="row" default="none">
+                <li className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-rule bg-white py-4">
+                  <div>
+                    <p className="text-lg leading-snug font-semibold">{item.noc_requests.student_name}</p>
+                    <p className="text-soft">
+                      <span className="font-mono text-[0.9375rem]">{item.noc_requests.usn}</span>,{" "}
+                      {item.stage === "subject" ? item.subject_name : STAGE_LABEL[item.stage]}: {item.reason}
+                    </p>
+                  </div>
+                  <ActionForm action={decide} announce>
+                    <Ids item={item} />
+                    <button name="decision" value="approved" aria-label={`Approve ${item.noc_requests.student_name} now`} className="btn btn-quiet">
+                      Approve now
+                    </button>
+                  </ActionForm>
+                </li>
+              </ViewTransition>
+            ))}
+          </ul>
+        </section>
+      )}
     </Page>
   );
 }

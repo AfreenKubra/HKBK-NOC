@@ -13,7 +13,6 @@ export interface User {
   role: Role;
   department: string | null;
   usn: string | null;
-  sectionId: string | null;
 }
 
 /** Google is the only sign-in this app trusts to prove who owns a college address. */
@@ -36,7 +35,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
 
   const service = createServiceClient();
   const [profile, staffRole] = await Promise.all([
-    service.from("profiles").select("id, full_name, usn, section_id").eq("id", claims.sub).maybeSingle(),
+    service.from("profiles").select("id, full_name, usn").eq("id", claims.sub).maybeSingle(),
     service.from("staff_roles").select("role, department").eq("email", email).maybeSingle(),
   ]);
   if (profile.error) throw profile.error;
@@ -49,7 +48,6 @@ export const currentUser = cache(async (): Promise<User | null> => {
     role: staffRole.data?.role ?? "student",
     department: staffRole.data?.department ?? null,
     usn: profile.data.usn,
-    sectionId: profile.data.section_id,
   };
 });
 

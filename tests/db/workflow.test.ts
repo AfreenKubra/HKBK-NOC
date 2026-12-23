@@ -8,8 +8,8 @@ beforeAll(async () => {
 });
 
 const applied = async (attendance = 80) => {
-  const student = await dept.student();
-  const id = (await must(dept.apply(student.id, attendance))) as string;
+  const student = await dept.student({ attendance });
+  const id = (await must(dept.apply(student.id))) as string;
   return { student, id };
 };
 const ok = async (result: Promise<{ error: { message: string } | null }>) => expect((await result).error).toBeNull();
@@ -66,8 +66,8 @@ describe("approval chain", () => {
     // The named approver stops counting once their role changes.
     const email = dept.email("switcher");
     await must(server.from("staff_roles").insert({ email, role: "staff", assigned_by: "test" }).select());
-    const student = await dept.student();
-    const other = (await must(dept.apply(student.id, 80, { p_mentor: email }))) as string;
+    const student = await dept.student({ mentor: email });
+    const other = (await must(dept.apply(student.id))) as string;
     await approveSubjects(other);
     await ok(decide(other, "class", dept.emails.klass, "approved"));
     await must(server.from("staff_roles").update({ role: "accounts" }).eq("email", email).select());
@@ -110,9 +110,9 @@ describe("an admin", () => {
     await ok(Promise.resolve(server.rpc("issue_hall_ticket", { p_request: id, p_actor: admin })));
   });
 
-  it("can be the approver a sheet names", async () => {
-    const student = await dept.student();
-    const id = (await must(dept.apply(student.id, 80, { p_mentor: dept.emails.admin }))) as string;
+  it("can be the approver someone is given", async () => {
+    const student = await dept.student({ mentor: dept.emails.admin });
+    const id = (await must(dept.apply(student.id))) as string;
     expect(await status(id)).toBe("pending_subject");
   });
 });
@@ -156,7 +156,7 @@ describe("holds", () => {
 });
 
 describe("eligibility", () => {
-  it.each([[75, "pending_subject"], [74.99, "condonation_pending"], [65, "condonation_pending"], [64.99, "ineligible"]])(
+  it.each([[75, "pending_subject"], [74, "condonation_pending"], [65, "condonation_pending"], [64, "ineligible"]])(
     "puts %s%% attendance in %s", async (attendance, expected) => {
       const { id } = await applied(attendance);
       expect(await status(id)).toBe(expected);
@@ -179,10 +179,9 @@ describe("eligibility", () => {
     expect(results.find((r) => r.error)?.error?.message).toContain("already applied");
   });
 
-  it("refuses an approver the admin never registered", async () => {
-    const student = await dept.student();
-    const { error } = await dept.apply(student.id, 80, { p_mentor: "stranger@hkbk.edu.in" });
-    expect(error?.message).toContain("stranger@hkbk.edu.in");
+  it("refuses an approver whose role no longer allows it", async () => {
+    const student = await dept.student({ mentor: dept.emails.accounts });
+    expect((await dept.apply(student.id)).error?.message).toContain(dept.emails.accounts);
   });
 });
 
@@ -193,7 +192,7 @@ describe("condonation", () => {
     const upload = () => server.rpc("submit_condonation", { p_request: id, p_student: student.id, p_doc_path: "x/y.pdf" });
     expect((await upload()).error).toBeNull();
     expect((await upload()).error).not.toBeNull();
-    expect((await dept.apply(student.id, 90)).error?.message).toContain("already applied");
+    expect((await dept.apply(student.id)).error?.message).toContain("already applied");
     expect((await decide(id, "condonation_hod", dept.emails.hod, "approved")).error?.message).toContain("earlier stage");
     await ok(decide(id, "condonation_class", dept.emails.klass, "approved"));
     expect(await status(id)).toBe("condonation_pending");

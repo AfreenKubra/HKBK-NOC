@@ -8,9 +8,10 @@ export function SelectAll({ formId }: { formId: string }) {
         type="checkbox"
         className="size-5 cursor-pointer accent-pad"
         onChange={(event) => {
-          document
-            .querySelectorAll<HTMLInputElement>(`input[type=checkbox][form="${formId}"]`)
-            .forEach((box) => (box.checked = event.target.checked));
+          const form = document.getElementById(formId) as HTMLFormElement;
+          for (const box of form.elements) {
+            if (box instanceof HTMLInputElement && box.type === "checkbox") box.checked = event.target.checked;
+          }
         }}
       />
       Select all

@@ -19,3 +19,6 @@ export function istInputToDate(value: string): Date | null {
 export function toIstInput(iso: string): string {
   return new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 16);
 }
+
+/** "1 student", "4 students" */
+export const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;

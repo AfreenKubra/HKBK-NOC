@@ -15,11 +15,11 @@ beforeAll(async () => {
   a = await department();
   const b = await department();
   asha = await a.student();
-  bilal = await a.student();
   ashaRequest = (await must(a.apply(asha.id))) as string;
   const mentor = a.email("mentor2");
   await must(server.from("staff_roles").insert({ email: mentor, role: "staff", assigned_by: "test" }).select());
-  bilalRequest = (await must(a.apply(bilal.id, 80, { p_mentor: mentor }))) as string;
+  bilal = await a.student({ mentor });
+  bilalRequest = (await must(a.apply(bilal.id))) as string;
   for (const key of ["rao", "mentor", "hod", "accounts", "exam", "admin"] as const) staff[key] = await person(a.emails[key]);
   staff.otherHod = await person(b.emails.hod);
 });
@@ -76,11 +76,20 @@ describe("what a browser cannot do", () => {
     ];
     for (const attempt of attempts) expect((await attempt).error?.code).toBe("42501");
   });
+  it("cannot read or change the college tables, even as staff", async () => {
+    for (const table of ["students", "subjects", "allotments", "attendance", "attendance_credits", "subject_attendance", "student_attendance"]) {
+      for (const who of [asha, staff.rao, staff.admin]) expect((await who.client.from(table).select()).error?.code).toBe("42501");
+    }
+    expect((await asha.client.from("attendance").update({ attended: 100 }).eq("usn", "x")).error?.code).toBe("42501");
+  });
   it("cannot call the transition functions", async () => {
     const calls = [
       staff.rao.client.rpc("decide_approval", { p_approval: ashaRequest, p_actor: staff.rao.email, p_decision: "approved", p_reason: null }),
       staff.exam.client.rpc("issue_hall_ticket", { p_request: ashaRequest, p_actor: staff.exam.email }),
       asha.client.rpc("claim_notifications", { p_limit: 10 }),
+      asha.client.rpc("submit_application", { p_student: asha.id }),
+      staff.rao.client.rpc("save_attendance", { p_allotment: a.ml, p_actor: staff.rao.email, p_rows: [] }),
+      staff.admin.client.rpc("import_students", { p_actor: "x", p_department: "X", p_rows: [] }),
     ];
     for (const call of calls) expect((await call).error?.code).toBe("42501");
   });

@@ -26,7 +26,7 @@ export default async function AccountsPage({ searchParams }: PageProps<"/account
     >
       <section className="panel">
         <ActionForm action={markFees} className="max-w-xl">
-          <label htmlFor="usns" className="label">USNs, one per line or pasted from a sheet</label>
+          <label htmlFor="usns" className="label">USNs, one per line or pasted from a spreadsheet</label>
           <textarea id="usns" name="usns" rows={5} required spellCheck={false} className="field font-mono" />
           <div className="mt-4 flex flex-wrap gap-3">
             <button name="status" value="cleared" className="btn">Mark as cleared</button>

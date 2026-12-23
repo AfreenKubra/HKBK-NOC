@@ -11,14 +11,18 @@ export function Nav({ items }: { items: Item[] }) {
   const path = usePathname();
   if (items.length === 0) return null;
   const many = items.length > 3;
+  // A page below a menu item, such as one section's teachers, keeps that item marked.
+  const active = items
+    .filter(({ href }) => path === href || path.startsWith(`${href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <>
       <nav
         aria-label="Main"
-        className={`order-last w-full gap-1 ${many ? "hidden lg:flex" : "flex sm:order-none sm:w-auto"}`}
+        className={`order-last w-full gap-1 ${many ? "hidden xl:flex" : "flex sm:order-none sm:w-auto"}`}
       >
         {items.map(({ href, label }) => {
-          const current = path === href;
+          const current = href === active;
           return (
             <Link
               key={href}
@@ -36,17 +40,17 @@ export function Nav({ items }: { items: Item[] }) {
           );
         })}
       </nav>
-      {many && <Menu key={path} items={items} path={path} />}
+      {many && <Menu key={path} items={items} active={active} />}
     </>
   );
 }
 
 /** Keyed by path above, so it closes once a page has been chosen. */
-function Menu({ items, path }: { items: Item[]; path: string }) {
+function Menu({ items, active }: { items: Item[]; active: string | undefined }) {
   return (
-    <details className="group order-last w-full lg:hidden">
+    <details className="group order-last w-full xl:hidden">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between border-y border-white/30 font-medium">
-        {items.find(({ href }) => href === path)?.label ?? "Menu"}
+        {items.find(({ href }) => href === active)?.label ?? "Menu"}
         <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none">
           <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
@@ -56,7 +60,7 @@ function Menu({ items, path }: { items: Item[]; path: string }) {
           <Link
             key={href}
             href={href}
-            aria-current={path === href ? "page" : undefined}
+            aria-current={href === active ? "page" : undefined}
             className="inline-flex min-h-11 items-center font-medium text-pad-pale hover:text-white aria-[current]:text-white aria-[current]:underline aria-[current]:decoration-copy aria-[current]:decoration-[3px] aria-[current]:underline-offset-8"
           >
             {label}

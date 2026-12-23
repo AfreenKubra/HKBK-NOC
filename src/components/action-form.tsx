@@ -29,6 +29,13 @@ export function ActionForm({
   const form = useRef<HTMLFormElement>(null);
   const nextRow = useRef<Element | null>(null);
 
+  const message = useRef<HTMLDivElement>(null);
+
+  // A long form can be sent from far above its end, where a problem is shown.
+  useEffect(() => {
+    if (state && !state.ok) message.current?.scrollIntoView({ block: "nearest" });
+  }, [state]);
+
   // When a decided row leaves the list, the keyboard moves on to the row after it.
   useEffect(
     () => () => {
@@ -57,7 +64,9 @@ export function ActionForm({
       <fieldset disabled={pending} className="contents">
         {children}
       </fieldset>
-      <FormMessage state={pending || (announce && state?.ok) ? null : state} />
+      <div ref={message} className="scroll-mt-4 scroll-mb-24">
+        <FormMessage state={pending || (announce && state?.ok) ? null : state} />
+      </div>
       {pending && (
         <p role="status" className="dots mt-3 text-sm font-medium">
           Working

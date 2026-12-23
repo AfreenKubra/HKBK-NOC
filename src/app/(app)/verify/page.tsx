@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
@@ -37,26 +38,30 @@ export default async function VerifyPage({ searchParams }: PageProps<"/verify">)
   const params = await searchParams;
   const result = await find(params);
   return (
-    <>
-      <div>
-        <h1>Verify a NOC</h1>
-        <p className="mt-1 text-soft">Scan the QR code with a phone camera, or type the number printed on the NOC.</p>
-      </div>
+    <Page title="Verify a NOC" lead="Scan the QR code with a phone camera, or type the number printed on the NOC.">
       {result === "invalid" && (
-        <section role="alert" className="panel border-2 border-stop">
-          <h2 className="text-stop">Do not accept this NOC</h2>
-          <p className="mt-1">It does not match any approved NOC in the system.</p>
+        <section role="alert" className="on-colour rounded-2xl bg-stop p-6 text-white sm:p-10">
+          <h2 className="text-3xl font-bold sm:text-4xl">Do not accept this NOC</h2>
+          <p className="mt-3 text-lg">It does not match any approved NOC in the system.</p>
         </section>
       )}
       {result && result !== "invalid" && <Result request={result} />}
-      <form className="panel flex flex-wrap items-end gap-3">
-        <div>
+      <form className="flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-72">
           <label htmlFor="number" className="label">NOC number</label>
-          <input id="number" name="number" required placeholder="NOC-2026-00001" className="field font-mono" />
+          <input
+            id="number"
+            name="number"
+            required
+            autoComplete="off"
+            autoCapitalize="characters"
+            placeholder="NOC-2026-00001"
+            className="field font-mono"
+          />
         </div>
-        <button className="btn btn-quiet">Look up</button>
+        <button className="btn">Look up</button>
       </form>
-    </>
+    </Page>
   );
 }
 
@@ -71,27 +76,25 @@ function Result({ request }: { request: Found }) {
     ["Approved", formatDateTime(request.issued_at!)],
   ];
   return (
-    <section className={`panel border-2 ${issued ? "border-wait" : "border-pass"}`}>
-      <h2 className={issued ? "text-wait" : "text-pass"}>
-        {issued ? "Hall ticket already issued" : "Valid NOC"}
-      </h2>
-      <p className="mt-1">
+    <section key={request.status} className={`on-colour rounded-2xl p-6 text-white sm:p-10 ${issued ? "bg-wait" : "bg-pass"}`}>
+      <h2 className="stamp stamp-big whitespace-normal">{issued ? "Hall ticket already issued" : "Valid NOC"}</h2>
+      <p className="mt-6 text-lg">
         {issued
           ? `Issued ${formatDateTime(request.hall_ticket_issued_at!)} by ${request.hall_ticket_issued_by}. Do not issue another.`
           : "Check these details against the student's ID card, not against the printout."}
       </p>
-      <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+      <dl className="mt-6 grid gap-x-8 gap-y-5 border-t border-white/40 pt-6 sm:grid-cols-3">
         {facts.map(([label, value]) => (
           <div key={label}>
-            <dt className="text-sm text-soft">{label}</dt>
-            <dd className="font-medium">{value}</dd>
+            <dt className="text-sm">{label}</dt>
+            <dd className="text-xl leading-snug font-semibold">{value}</dd>
           </div>
         ))}
       </dl>
       {!issued && (
-        <ActionForm action={issueHallTicket} className="mt-5">
+        <ActionForm action={issueHallTicket} announce className="mt-8">
           <input type="hidden" name="request" value={request.id} />
-          <button className="btn">Hall ticket issued</button>
+          <button className="btn min-h-13 bg-white px-7 text-lg text-pass hover:bg-tint">Hall ticket issued</button>
         </ActionForm>
       )}
     </section>

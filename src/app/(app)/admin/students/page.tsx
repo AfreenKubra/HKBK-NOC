@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { StaffSelect } from "@/components/staff-select";
 import { SelectAll } from "@/components/select-all";
 import { unwrap } from "@/lib/action";
@@ -37,15 +38,13 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
   const pageLink = (to: number) => `?${new URLSearchParams({ q: search, section: section?.id ?? "", page: String(to) })}`;
 
   return (
-    <>
-      <div>
-        <h1>Students</h1>
-        <p className="mt-1 text-soft">Everyone from first to fourth year. A student signs in with the email listed here.</p>
-      </div>
-
+    <Page
+      title="Students"
+      lead="Everyone from first to fourth year. A student signs in with the email listed here."
+    >
       <section className="panel">
         <h2>Add or update students</h2>
-        <p className="mt-1 text-sm text-soft">
+        <p className="mt-2 max-w-3xl text-soft">
           Copy these columns from Excel or Google Sheets, in this order: USN, name, email, semester, section, mentor email. The mentor
           can be left empty. A USN that is already here is updated, and sections that do not exist yet are created.
         </p>
@@ -62,15 +61,15 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
             required
             spellCheck={false}
             placeholder={"1HK26AI001\tAsha Khan\tasha@hkbk.edu.in\t1\tA\tmentor@hkbk.edu.in"}
-            className="field font-mono text-sm"
+            className="field font-mono"
           />
           <button className="btn mt-4">Save students</button>
         </ActionForm>
       </section>
 
-      <section className="panel">
+      <section>
         <form className="flex flex-wrap items-end gap-3">
-          <div>
+          <div className="w-full sm:w-64">
             <label htmlFor="q" className="label">Name or USN</label>
             <input id="q" name="q" defaultValue={search} className="field" />
           </div>
@@ -88,18 +87,23 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
           <p className="mt-5">{total === 0 && !search && !section ? "No students yet." : "No students match."}</p>
         ) : (
           <ActionForm id="students" action={changeStudents} resetOnSuccess={false} className="mt-5">
-            <div className="overflow-x-auto">
+            <SelectAll formId="students" />
+            <div className="mt-2 md:border-t-0 border-t-2 border-ink">
               <table className="table">
                 <thead>
-                  <tr><th><SelectAll formId="students" /></th><th>Student</th><th>Section</th><th>Email</th><th>Mentor</th></tr>
+                  <tr><th><span className="sr-only">Select</span></th><th>Student</th><th>Section</th><th>Email</th><th>Mentor</th></tr>
                 </thead>
                 <tbody>
                   {rows.map((row) => (
                     <tr key={row.usn}>
-                      <td><input type="checkbox" name="usn" value={row.usn} aria-label={`Select ${row.name}`} className="size-4 accent-pad" /></td>
+                      <td>
+                        <label className="-m-2.5 grid size-11 cursor-pointer place-items-center">
+                          <input type="checkbox" name="usn" value={row.usn} aria-label={`Select ${row.name}`} className="size-5 cursor-pointer accent-pad" />
+                        </label>
+                      </td>
                       <td data-l="Student">
-                        <span className="font-medium">{row.name}</span>
-                        <span className="block font-mono text-soft">{row.usn}</span>
+                        <span className="font-semibold">{row.name}</span>
+                        <span className="block font-mono text-[0.9375rem] text-soft">{row.usn}</span>
                       </td>
                       <td data-l="Section">{sectionOf.get(row.section_id)}</td>
                       <td data-l="Email">{row.email}</td>
@@ -109,8 +113,9 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
                 </tbody>
               </table>
             </div>
-            <p className="label mt-6">For the ticked students</p>
-            <div className="mt-2 grid gap-3 sm:grid-cols-[1fr_auto]">
+            <div className="panel mt-6">
+            <h2>For the ticked students</h2>
+            <div className="mt-4 grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <StaffSelect staff={staff} empty="Choose a mentor" name="mentor" aria-label="Mentor" />
               <button name="change" value="mentor" className="btn">Set mentor</button>
               <select name="section" aria-label="Move to section" className="field">
@@ -120,18 +125,19 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
               <button name="change" value="move" className="btn btn-quiet">Move</button>
             </div>
             <details className="mt-4">
-              <summary className="link cursor-pointer text-sm">Remove students</summary>
-              <p className="mt-2 text-sm text-soft">This also deletes their attendance. NOCs they already applied for stay.</p>
+              <summary className="link inline-flex min-h-11 cursor-pointer list-none items-center">Remove students</summary>
+              <p className="text-soft">This also deletes their attendance. NOCs they already applied for stay.</p>
               <button name="change" value="remove" className="btn btn-stop mt-3">Remove the ticked students</button>
             </details>
+            </div>
           </ActionForm>
         )}
       </section>
       <nav aria-label="Pages" className="flex items-center gap-4 text-sm">
-        {page > 1 && <a className="link" href={pageLink(page - 1)}>Previous</a>}
+        {page > 1 && <a className="link inline-flex min-h-11 items-center" href={pageLink(page - 1)}>Previous</a>}
         <span className="text-soft">{total} in total</span>
-        {page * PAGE_SIZE < total && <a className="link" href={pageLink(page + 1)}>Next</a>}
+        {page * PAGE_SIZE < total && <a className="link inline-flex min-h-11 items-center" href={pageLink(page + 1)}>Next</a>}
       </nav>
-    </>
+    </Page>
   );
 }

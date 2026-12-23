@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { StaffSelect } from "@/components/staff-select";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
@@ -26,17 +27,16 @@ export default async function SectionPage({ params }: PageProps<"/admin/sections
   const teacherOf = new Map((unwrap(allotmentRows) ?? []).map((a) => [a.subject_id, a.faculty_email]));
 
   return (
-    <>
-      <div>
-        <Link href="/admin" className="link text-sm">Back to sections</Link>
-        <h1 className="mt-2">{section.department} semester {section.semester}, section {section.name}</h1>
-        <p className="mt-1 text-soft">Choose who teaches each subject. They enter its attendance and clear it on the NOC.</p>
-      </div>
-      <section className="panel">
+    <Page
+      title={`${section.department} semester ${section.semester}, section ${section.name}`}
+      lead="Choose who teaches each subject. They enter its attendance and clear it on the NOC."
+      back={{ href: "/admin", label: "Back to sections" }}
+    >
+      <section className="max-w-4xl">
         <ActionForm action={saveTeachers} resetOnSuccess={false}>
           <input type="hidden" name="id" value={section.id} />
-          <div className="grid gap-x-6 gap-y-2 border-b border-ink pb-4 sm:grid-cols-2 sm:items-center">
-            <label htmlFor="class_teacher" className="font-medium">Class teacher</label>
+          <div className="grid gap-x-6 gap-y-2 border-b-2 border-ink pb-5 sm:grid-cols-2 sm:items-center">
+            <label htmlFor="class_teacher" className="text-lg font-semibold">Class teacher</label>
             <StaffSelect id="class_teacher" name="class_teacher" staff={staff} empty="Not chosen" defaultValue={section.class_teacher_email ?? ""} />
           </div>
           {subjects.length === 0 && (
@@ -49,16 +49,16 @@ export default async function SectionPage({ params }: PageProps<"/admin/sections
               <li key={subject.id} className="grid gap-x-6 gap-y-2 border-b border-rule py-3 sm:grid-cols-2 sm:items-center">
                 <label htmlFor={subject.id}>
                   <span className="font-medium">{subject.name}</span>
-                  <span className="block font-mono text-sm text-soft">{subject.code}</span>
+                  <span className="block font-mono text-[0.9375rem] text-soft">{subject.code}</span>
                 </label>
                 <input type="hidden" name="subject" value={subject.id} />
                 <StaffSelect id={subject.id} name="teacher" staff={staff} empty="Not chosen" defaultValue={teacherOf.get(subject.id) ?? ""} />
               </li>
             ))}
           </ul>
-          <button className="btn mt-4">Save teachers</button>
+          <button className="btn mt-6">Save teachers</button>
         </ActionForm>
       </section>
-    </>
+    </Page>
   );
 }

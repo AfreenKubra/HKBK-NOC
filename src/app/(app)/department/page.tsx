@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Page } from "@/components/page";
 import { StatusText } from "@/components/stamp";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
@@ -25,20 +27,31 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
   if (user.role !== "admin") query = query.eq("department", user.department!);
   if (status) query = query.eq("status", status);
   if (search) query = query.or(`usn.ilike.%${search}%,student_name.ilike.%${search}%`);
-  const result = await query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const statuses = Object.keys(STATUS_LABEL) as RequestStatus[];
+  const [result, ...countResults] = await Promise.all([
+    query.order("created_at", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1),
+    ...statuses.map((s) => {
+      const count = supabase.from("noc_requests").select("id", { count: "exact", head: true }).eq("status", s);
+      return user.role === "admin" ? count : count.eq("department", user.department!);
+    }),
+  ]);
+  const counts = statuses.map((s, i) => {
+    unwrap(countResults[i]);
+    return { status: s, count: countResults[i].count ?? 0 };
+  });
   // PGRST103: a page past the end.
   const rows = (result.error?.code === "PGRST103" ? [] : unwrap(result)) as Row[];
   const total = result.count ?? 0;
   const pageLink = (to: number) => `/department?${new URLSearchParams({ status, q: search, page: String(to) })}`;
 
   return (
-    <>
-      <div>
-        <h1>{user.role === "admin" ? "All" : user.department} requests</h1>
-        <p className="mt-1 text-soft">Every NOC request{user.role !== "admin" && " in your department"}, and whom each one is waiting for.</p>
-      </div>
+    <Page
+      title={`${user.role === "admin" ? "All" : user.department} requests`}
+      lead={`Every NOC request${user.role === "admin" ? "" : " in your department"}, and whom each one is waiting for.`}
+    >
+      <Stages counts={counts} selected={status} />
       <form className="flex flex-wrap items-end gap-3">
-        <div>
+        <div className="w-full sm:w-64">
           <label htmlFor="q" className="label">Name or USN</label>
           <input id="q" name="q" defaultValue={search} className="field" />
         </div>
@@ -53,7 +66,7 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
         </div>
         <button className="btn btn-quiet">Show</button>
       </form>
-      <section className="panel overflow-x-auto">
+      <section>
         {rows.length === 0 ? (
           <p>No requests match.</p>
         ) : (
@@ -64,14 +77,14 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id}>
-                  <td>
-                    <span className="font-medium">{row.student_name}</span>
-                    <span className="block font-mono text-soft">{row.usn}</span>
+                  <td data-l="Student">
+                    <span className="font-semibold">{row.student_name}</span>
+                    <span className="block font-mono text-[0.9375rem] text-soft">{row.usn}</span>
                   </td>
-                  <td>{row.semester}{row.section_name}</td>
-                  <td>{row.attendance_pct}%</td>
-                  <td><StatusText status={row.status} /><span className="block text-soft">{row.exam_windows.name}</span></td>
-                  <td><WaitingFor row={row} /></td>
+                  <td data-l="Section">{row.semester}{row.section_name}</td>
+                  <td data-l="Attendance">{row.attendance_pct}%</td>
+                  <td data-l="Status"><StatusText status={row.status} /><span className="block text-soft">{row.exam_windows.name}</span></td>
+                  <td data-l="Waiting for"><WaitingFor row={row} /></td>
                 </tr>
               ))}
             </tbody>
@@ -79,11 +92,46 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
         )}
       </section>
       <nav aria-label="Pages" className="flex items-center gap-4 text-sm">
-        {page > 1 && <a className="link" href={pageLink(page - 1)}>Previous</a>}
+        {page > 1 && <a className="link inline-flex min-h-11 items-center" href={pageLink(page - 1)}>Previous</a>}
         <span className="text-soft">{total} in total</span>
-        {page * PAGE_SIZE < total && <a className="link" href={pageLink(page + 1)}>Next</a>}
+        {page * PAGE_SIZE < total && <a className="link inline-flex min-h-11 items-center" href={pageLink(page + 1)}>Next</a>}
       </nav>
-    </>
+    </Page>
+  );
+}
+
+/** Where the department's requests are. Each part filters the list below. */
+function Stages({ counts, selected }: { counts: { status: RequestStatus; count: number }[]; selected: string }) {
+  const present = counts.filter(({ count }) => count > 0);
+  if (present.length === 0) return null;
+  const tone = (status: RequestStatus) =>
+    status === "approved" || status === "hall_ticket_issued"
+      ? "bg-pass"
+      : status === "rejected"
+        ? "bg-stop"
+        : status === "on_hold" || status === "ineligible" || status === "condonation_pending"
+          ? "bg-wait"
+          : "bg-pad";
+  const most = Math.max(...present.map(({ count }) => count));
+  return (
+    <nav aria-label="Requests by status">
+      <ul className="gap-x-10 md:columns-2">
+        {present.map(({ status, count }) => (
+          <li key={status} className="break-inside-avoid border-b border-rule">
+            <Link
+              href={selected === status ? "/department" : `/department?status=${status}`}
+              scroll={false}
+              aria-current={selected === status ? "true" : undefined}
+              className="grid min-h-12 grid-cols-[12rem_minmax(0,1fr)_2.5rem] items-center gap-3 hover:bg-tint aria-[current]:bg-tint aria-[current]:font-semibold"
+            >
+              {STATUS_LABEL[status]}
+              <span aria-hidden="true" className={`meter-fill h-4 ${tone(status)}`} style={{ width: `${(100 * count) / most}%` }} />
+              <span className="text-right text-lg font-semibold tabular-nums">{count}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

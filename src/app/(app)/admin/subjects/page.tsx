@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -23,12 +24,10 @@ export default async function SubjectsPage() {
   const groups = Map.groupBy(subjects, (s) => `${s.department} semester ${s.semester}`);
 
   return (
-    <>
-      <div>
-        <h1>Subjects</h1>
-        <p className="mt-1 text-soft">Every section in a semester takes these subjects and labs. Each one is cleared by its own teacher.</p>
-      </div>
-
+    <Page
+      title="Subjects"
+      lead="Every section in a semester takes these subjects and labs. Each one is cleared by its own teacher."
+    >
       <section className="panel">
         <h2>Add or update subjects</h2>
         <ActionForm action={saveSubjects} className="mt-4">
@@ -52,7 +51,7 @@ export default async function SubjectsPage() {
             required
             spellCheck={false}
             placeholder={"BAI501, Machine Learning\nBAI515A, Computer Vision, elective"}
-            className="field font-mono text-sm"
+            className="field font-mono"
           />
           <p className="mt-2 text-sm text-soft">
             Write “elective” after a third comma if only some students take it. A lab with the same code as its theory paper is saved as
@@ -63,28 +62,29 @@ export default async function SubjectsPage() {
       </section>
 
       {[...groups].map(([title, list]) => (
-        <section key={title} className="panel">
+        <section key={title}>
           <h2>{title}</h2>
-          <ul className="mt-3 border-t border-ink">
+          <ul className="mt-3 border-t-2 border-ink">
             {list.map((subject) => (
-              <li key={subject.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-rule py-2">
+              <li key={subject.id} className="flex items-center justify-between gap-x-6 border-b border-rule py-1.5">
                 <p>
-                  <span className="mr-3 font-mono text-sm">{subject.code}</span>
+                  <span className="mr-3 font-mono text-[0.9375rem]">{subject.code}</span>
                   {subject.name}
                   {subject.elective && <span className="text-soft"> (elective)</span>}
                 </p>
                 <ActionForm
                   action={removeSubject}
+                  announce
                   confirm={`Remove ${subject.name}? The attendance entered for it is deleted too, and this cannot be undone.`}
                 >
                   <input type="hidden" name="id" value={subject.id} />
-                  <button className="link cursor-pointer text-sm">Remove</button>
+                  <button aria-label={`Remove ${subject.name}`} className="link min-h-11 cursor-pointer">Remove</button>
                 </ActionForm>
               </li>
             ))}
           </ul>
         </section>
       ))}
-    </>
+    </Page>
   );
 }

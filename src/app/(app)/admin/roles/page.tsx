@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createUserClient } from "@/lib/supabase/server";
@@ -20,13 +21,10 @@ export default async function RolesPage() {
   const supabase = await createUserClient();
   const rows = unwrap(await supabase.from("staff_roles").select().order("role").order("email")) ?? [];
   return (
-    <>
-      <div>
-        <h1>Staff</h1>
-        <p className="mt-1 text-soft">
-          Teachers, mentors, the HOD, accounts and the exam section. Anyone not listed here is treated as a student.
-        </p>
-      </div>
+    <Page
+      title="Staff"
+      lead="Teachers, mentors, the HOD, accounts and the exam section. Anyone not listed here is treated as a student."
+    >
       <section className="panel">
         <h2>Add teachers</h2>
         <ActionForm action={importStaff} className="mt-4">
@@ -35,7 +33,7 @@ export default async function RolesPage() {
             <input id="staff-department" name="department" placeholder="AIML" className="field" />
           </div>
           <label htmlFor="rows" className="label mt-4">Name and email, one teacher per line, or copied from a spreadsheet</label>
-          <textarea id="rows" name="rows" rows={5} required spellCheck={false} placeholder="Prof. Rao, rao@hkbk.edu.in" className="field font-mono text-sm" />
+          <textarea id="rows" name="rows" rows={5} required spellCheck={false} placeholder="Prof. Rao, rao@hkbk.edu.in" className="field font-mono" />
           <button className="btn mt-4">Save teachers</button>
         </ActionForm>
       </section>
@@ -65,23 +63,23 @@ export default async function RolesPage() {
           <button className="btn mt-4">Save role</button>
         </ActionForm>
       </section>
-      <section className="panel relative overflow-x-auto">
+      <section>
         <table className="table">
           <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Added by</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.email}>
                 <td data-l="Name">
-                  {row.name && <span className="block font-medium">{row.name}</span>}
-                  {row.email}
+                  {row.name && <span className="block font-semibold">{row.name}</span>}
+                    <span className="block">{row.email}</span>
                 </td>
                 <td data-l="Role">{ROLE_LABEL[row.role]}</td>
                 <td data-l="Department">{row.department}</td>
                 <td data-l="Added by">{row.assigned_by}</td>
                 <td>
-                  <ActionForm action={removeRole} confirm={`Remove the role of ${row.email}? Requests waiting for them will stop there, and their subjects and mentees will need someone else.`}>
+                  <ActionForm action={removeRole} announce confirm={`Remove the role of ${row.email}? Requests waiting for them will stop there, and their subjects and mentees will need someone else.`}>
                     <input type="hidden" name="email" value={row.email} />
-                    <button className="link cursor-pointer">Remove</button>
+                    <button aria-label={`Remove the role of ${row.email}`} className="link -my-2.5 min-h-11 cursor-pointer">Remove</button>
                   </ActionForm>
                 </td>
               </tr>
@@ -89,6 +87,6 @@ export default async function RolesPage() {
           </tbody>
         </table>
       </section>
-    </>
+    </Page>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
@@ -19,26 +20,23 @@ export default async function AccountsPage({ searchParams }: PageProps<"/account
   const rows = unwrap(await query.order("updated_at", { ascending: false }).limit(50)) ?? [];
 
   return (
-    <>
-      <div>
-        <h1>Fees</h1>
-        <p className="mt-1 text-soft">
-          A student counts as due until you mark them cleared. A change does not affect a NOC that has already been applied for.
-        </p>
-      </div>
+    <Page
+      title="Fees"
+      lead="A student counts as due until you mark them cleared. A change does not affect a NOC that has already been applied for."
+    >
       <section className="panel">
         <ActionForm action={markFees} className="max-w-xl">
           <label htmlFor="usns" className="label">USNs, one per line or pasted from a spreadsheet</label>
           <textarea id="usns" name="usns" rows={5} required spellCheck={false} className="field font-mono" />
-          <div className="mt-3 flex gap-3">
+          <div className="mt-4 flex flex-wrap gap-3">
             <button name="status" value="cleared" className="btn">Mark as cleared</button>
             <button name="status" value="due" className="btn btn-quiet">Mark as due</button>
           </div>
         </ActionForm>
       </section>
-      <section className="panel overflow-x-auto">
+      <section>
         <form className="flex items-end gap-3">
-          <div>
+          <div className="min-w-0 flex-1 sm:max-w-72">
             <label htmlFor="q" className="label">Look up a USN</label>
             <input id="q" name="q" defaultValue={search} className="field font-mono" />
           </div>
@@ -52,16 +50,18 @@ export default async function AccountsPage({ searchParams }: PageProps<"/account
             <tbody>
               {rows.map((row) => (
                 <tr key={row.usn}>
-                  <td className="font-mono">{row.usn}</td>
-                  <td className={row.cleared ? "font-medium text-pass" : "font-medium text-stop"}>{row.cleared ? "Cleared" : "Due"}</td>
-                  <td>{row.updated_by}</td>
-                  <td>{formatDateTime(row.updated_at)}</td>
+                  <td data-l="USN"><span className="font-mono">{row.usn}</span></td>
+                  <td data-l="Fees">
+                    <span className={row.cleared ? "font-semibold text-pass" : "font-semibold text-stop"}>{row.cleared ? "Cleared" : "Due"}</span>
+                  </td>
+                  <td data-l="Changed by">{row.updated_by}</td>
+                  <td data-l="Changed">{formatDateTime(row.updated_at)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </section>
-    </>
+    </Page>
   );
 }

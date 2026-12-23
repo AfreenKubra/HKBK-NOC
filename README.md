@@ -74,7 +74,7 @@ own statement: the average of the subjects is rounded up to a whole percentage, 
 percentage points. So 74.5% counts as 75%.
 
 A section can also be loaded from an attendance statement that has names but no USNs or emails (an SQL insert, there is no
-page for it). Its students are kept under `PENDING-…` and its teachers by name, until **Add missing details** beside the
+page for it). Its students are kept under `PENDING-…`, with the average the statement prints, and its teachers by name, until **Add missing details** beside the
 section, or pasting the full student list, fills in the rest.
 
 A student cannot apply until every subject of their semester has a teacher and their attendance. For the next semester, move

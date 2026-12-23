@@ -10,6 +10,10 @@ alter table public.students
 -- The teacher's name as the statement prints it, until their email is known.
 alter table public.allotments add column sheet_faculty text check (btrim(sheet_faculty) <> '');
 
+-- The average as the statement prints it. The statement rounds some subjects up and others
+-- to the nearest whole number, so no single rule gives the same figure for everyone.
+alter table public.attendance_credits add column statement_average int check (statement_average between 0 and 100);
+
 create or replace view public.subject_attendance with (security_invoker = true) as
 select s.usn, s.section_id, l.id as allotment_id, j.code, j.name, l.faculty_email, 
   case when l.faculty_email is null then l.sheet_faculty else f.name end as faculty_name,
@@ -22,13 +26,13 @@ left join public.staff_roles f on f.email = l.faculty_email
 left join public.attendance t on t.allotment_id = l.id and t.usn = s.usn
 where not (j.elective and coalesce(t.enrolled, true) = false);
 
--- Worked out the way the department's statement of attendance does it: the average of
--- the subjects is rounded up to a whole percentage, and credit is added.
+-- The average of the subjects, rounded up as the department's statement does, plus credit.
+-- A student loaded from a statement keeps its average until a teacher changes a subject.
 create or replace view public.student_attendance with (security_invoker = true) as
-select s.usn, s.name, s.section_id, a.average, a.missing, a.subjects,
+select s.usn, s.name, s.section_id, v.average, a.missing, a.subjects,
   coalesce(c.medical, 0) as medical, coalesce(c.sports, 0) as sports, coalesce(c.events, 0) as events,
   -- least() skips nulls, so without this check no attendance would count as 100%.
-  case when a.average is not null then least(100, a.average + coalesce(c.medical + c.sports + c.events, 0)) end as final
+  case when v.average is not null then least(100, v.average + coalesce(c.medical + c.sports + c.events, 0)) end as final
 from public.students s
 left join public.attendance_credits c on c.usn = s.usn and c.section_id = s.section_id
 cross join lateral (
@@ -39,7 +43,8 @@ cross join lateral (
       'held', x.held, 'attended', x.attended, 'hold_reason', x.hold_reason,
       'faculty_name', x.faculty_name) order by x.code), '[]') as subjects
   from public.subject_attendance x where x.usn = s.usn
-) a;
+) a
+cross join lateral (select coalesce(c.statement_average, a.average) as average) v;
 
 create or replace view public.allotment_progress with (security_invoker = true) as
 select l.id, l.faculty_email, 
@@ -117,6 +122,44 @@ begin
   values (p_actor, 'students saved', format('%s: %s students', p_department, jsonb_array_length(p_rows)));
   drop table pg_temp.incoming;
   return jsonb_build_object('new_sections', v_new);
+end $$;
+
+create or replace function public.save_attendance(p_allotment uuid, p_actor text, p_rows jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_subject text;
+begin
+  select format('%s %s, %s %s%s', j.code, j.name, c.department, c.semester, c.name) into v_subject
+    from public.allotments l
+    join public.subjects j on j.id = l.subject_id
+    join public.sections c on c.id = l.section_id
+    join public.staff_roles r on r.email = p_actor
+    where l.id = p_allotment
+      and (r.role = 'admin' or (l.faculty_email = p_actor and r.role in ('staff', 'hod')));
+  if v_subject is null then
+    perform private.fail('This subject is not allotted to you.');
+  end if;
+
+  -- New numbers replace the average that came with a statement. A hold alone does not.
+  update public.attendance_credits c set statement_average = null
+    from jsonb_to_recordset(p_rows) as x(usn text, held int, attended int, enrolled boolean)
+    join public.allotments l on l.id = p_allotment
+    left join public.attendance t on t.allotment_id = l.id and t.usn = x.usn
+    where c.usn = x.usn and c.section_id = l.section_id
+      and (t.held, t.attended, t.enrolled) is distinct from (x.held, x.attended, x.enrolled);
+
+  insert into public.attendance as t (allotment_id, usn, held, attended, enrolled, hold_reason, updated_by)
+  select l.id, s.usn, x.held, x.attended, x.enrolled or not j.elective, nullif(btrim(x.hold_reason), ''), p_actor
+  from jsonb_to_recordset(p_rows) as x(usn text, held int, attended int, enrolled boolean, hold_reason text)
+  join public.allotments l on l.id = p_allotment
+  join public.subjects j on j.id = l.subject_id
+  join public.students s on s.usn = x.usn and s.section_id = l.section_id
+  on conflict (allotment_id, usn) do update set held = excluded.held, attended = excluded.attended,
+    enrolled = excluded.enrolled, hold_reason = excluded.hold_reason,
+    updated_by = excluded.updated_by, updated_at = now()
+  where (t.held, t.attended, t.enrolled, t.hold_reason)
+    is distinct from (excluded.held, excluded.attended, excluded.enrolled, excluded.hold_reason);
+
+  insert into public.audit_log (actor_email, action, detail) values (p_actor, 'attendance saved', v_subject);
 end $$;
 
 -- Fills in what a statement of attendance leaves out for one section.

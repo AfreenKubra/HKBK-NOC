@@ -206,6 +206,15 @@ describe("a section loaded from an attendance statement", () => {
     expect((await add([{ name: "Prof. Rao", email: taken.email }], [])).error?.message).toContain("cannot be staff");
     expect((await server.from("staff_roles").select().eq("email", dept.email("newrao"))).data).toHaveLength(0);
   });
+  it("keeps the statement's average until a subject changes", async () => {
+    const { key } = await load();
+    await must(server.from("attendance_credits").insert({ usn: key, section_id: dept.section.id, medical: 5, statement_average: 70, updated_by: "test" }).select());
+    expect(await totals(key)).toMatchObject({ average: 70, final: 75 });
+    await must(save(dept.ml, dept.emails.admin, key, { held: 10, attended: 9, hold_reason: "Lab record" }));
+    expect((await totals(key)).final).toBe(75);
+    await must(save(dept.ml, dept.emails.admin, key, { held: 11, attended: 10 }));
+    expect(await totals(key)).toMatchObject({ average: 91, final: 96 });
+  });
   it("does not accept an email without a USN", async () => {
     const { key, email } = await load();
     expect((await server.from("students").update({ email }).eq("usn", key)).error?.code).toBe("23514");

@@ -19,8 +19,9 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li>From Google, when you sign in: your name and college email address. The app never sees your password.</li>
             <li>
-              From your department: your name, USN, college email address, overall attendance, and the names and email
-              addresses of your teachers and mentor. These are kept before you apply, so the app can recognise you.
+              From your department: your name, USN, college email address, section, attendance in each subject, any credit for
+              medical leave, sports or events, reasons a teacher gives for holding your NOC, and who your teachers and
+              mentor are. These are kept before you apply.
             </li>
             <li>From the accounts section: whether your fees are cleared.</li>
             <li>From you: replies to approvers and any document you upload to request condonation.</li>
@@ -39,7 +40,7 @@ export default function PrivacyPage() {
         <section className="space-y-2">
           <h2>Who can see it</h2>
           <p>
-            You, the staff who approve your application, your HOD, the accounts and exam sections for their part of the
+            You, your subject teachers and class teacher for their part of your attendance, the staff who approve your application, your HOD, the accounts and exam sections for their part of the
             work, and the app&apos;s administrators. Administrators can open every application, including condonation
             documents, and can act in place of any approver. The app records when they do.
           </p>
@@ -48,7 +49,7 @@ export default function PrivacyPage() {
         <section className="space-y-2">
           <h2>Where it is kept</h2>
           <p>
-            In a Supabase database in Mumbai. The app runs on Vercel, and attendance is read from Google Sheets.
+            In a Supabase database in Mumbai. The app runs on Vercel.
             {process.env.GEMINI_API_KEY &&
               " Questions you ask the assistant are answered by Google Gemini, which may use them to improve its products. The app removes names, USNs, email addresses and phone numbers it recognises first, so do not type anything private."}
           </p>

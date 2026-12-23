@@ -3,9 +3,9 @@ import { ActionForm } from "@/components/action-form";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createUserClient } from "@/lib/supabase/server";
-import { assignRole, removeRole } from "../actions";
+import { assignRole, importStaff, removeRole } from "../actions";
 
-export const metadata: Metadata = { title: "Roles" };
+export const metadata: Metadata = { title: "Staff" };
 
 const ROLE_LABEL: Record<string, string> = {
   staff: "Teacher (subject, class or mentor)",
@@ -22,15 +22,31 @@ export default async function RolesPage() {
   return (
     <>
       <div>
-        <h1>Roles</h1>
+        <h1>Staff</h1>
         <p className="mt-1 text-soft">
-          Teachers and mentors are added when you save their emails in a section. Add the HOD, accounts and exam section here. Anyone
-          not listed is a student.
+          Teachers, mentors, the HOD, accounts and the exam section. Anyone not listed here is treated as a student.
         </p>
       </div>
       <section className="panel">
-        <ActionForm action={assignRole}>
-          <div className="grid gap-4 sm:grid-cols-3">
+        <h2>Add teachers</h2>
+        <ActionForm action={importStaff} className="mt-4">
+          <div className="max-w-40">
+            <label htmlFor="staff-department" className="label">Department</label>
+            <input id="staff-department" name="department" placeholder="AIML" className="field" />
+          </div>
+          <label htmlFor="rows" className="label mt-4">Name and email, one teacher per line, or copied from a spreadsheet</label>
+          <textarea id="rows" name="rows" rows={5} required spellCheck={false} placeholder="Prof. Rao, rao@hkbk.edu.in" className="field font-mono text-sm" />
+          <button className="btn mt-4">Save teachers</button>
+        </ActionForm>
+      </section>
+      <section className="panel">
+        <h2>Give someone a role</h2>
+        <ActionForm action={assignRole} className="mt-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="name" className="label">Name</label>
+              <input id="name" name="name" className="field" />
+            </div>
             <div>
               <label htmlFor="email" className="label">College email</label>
               <input id="email" name="email" type="email" required className="field" />
@@ -49,18 +65,21 @@ export default async function RolesPage() {
           <button className="btn mt-4">Save role</button>
         </ActionForm>
       </section>
-      <section className="panel overflow-x-auto">
+      <section className="panel relative overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Email</th><th>Role</th><th>Department</th><th>Added by</th><th><span className="sr-only">Actions</span></th></tr></thead>
+          <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Added by</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.email}>
-                <td>{row.email}</td>
-                <td>{ROLE_LABEL[row.role]}</td>
-                <td>{row.department}</td>
-                <td>{row.assigned_by}</td>
+                <td data-l="Name">
+                  {row.name && <span className="block font-medium">{row.name}</span>}
+                  {row.email}
+                </td>
+                <td data-l="Role">{ROLE_LABEL[row.role]}</td>
+                <td data-l="Department">{row.department}</td>
+                <td data-l="Added by">{row.assigned_by}</td>
                 <td>
-                  <ActionForm action={removeRole} confirm={`Remove the role of ${row.email}? Requests waiting for them will stop there.`}>
+                  <ActionForm action={removeRole} confirm={`Remove the role of ${row.email}? Requests waiting for them will stop there, and their subjects and mentees will need someone else.`}>
                     <input type="hidden" name="email" value={row.email} />
                     <button className="link cursor-pointer">Remove</button>
                   </ActionForm>

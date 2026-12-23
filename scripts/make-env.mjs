@@ -1,6 +1,6 @@
 // Writes .env.production.local, ready to paste into Vercel's Environment Variables form.
 // Run it on your own computer:
-//   node scripts/make-env.mjs <app-url> <supabase-url> <supabase-publishable-key> <service-account-key.json>
+//   node scripts/make-env.mjs <app-url> <supabase-url> <supabase-publishable-key>
 // Supabase's secret key is asked for, so it does not end up in your shell history.
 // The two random secrets are kept from an earlier run: a new signing secret would
 // make every NOC already issued fail its QR check.
@@ -9,15 +9,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 
 const OUTPUT = ".env.production.local";
-const [appUrl, supabaseUrl, publishableKey, keyFile] = process.argv.slice(2);
-if (!keyFile) {
-  console.error("Usage: node scripts/make-env.mjs <app-url> <supabase-url> <supabase-publishable-key> <service-account-key.json>");
-  process.exit(1);
-}
-
-const account = JSON.parse(readFileSync(keyFile, "utf8"));
-if (account.type !== "service_account" || !account.private_key) {
-  console.error(`${keyFile} is not a service account key.`);
+const [appUrl, supabaseUrl, publishableKey] = process.argv.slice(2);
+if (!publishableKey) {
+  console.error("Usage: node scripts/make-env.mjs <app-url> <supabase-url> <supabase-publishable-key>");
   process.exit(1);
 }
 
@@ -37,9 +31,8 @@ const values = {
   NEXT_PUBLIC_SUPABASE_URL: new URL(supabaseUrl).origin,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
   SUPABASE_SECRET_KEY: secretKey,
-  GOOGLE_SERVICE_ACCOUNT_BASE64: Buffer.from(JSON.stringify(account)).toString("base64"),
   NOC_SIGNING_SECRET: keep("NOC_SIGNING_SECRET"),
   CRON_SECRET: keep("CRON_SECRET"),
 };
 writeFileSync(OUTPUT, Object.entries(values).map(([name, value]) => `${name}=${value}\n`).join(""), { mode: 0o600 });
-console.log(`Wrote ${OUTPUT}. Paste its contents into Vercel. Share each section sheet with ${account.client_email}`);
+console.log(`Wrote ${OUTPUT}. Paste its contents into Vercel.`);

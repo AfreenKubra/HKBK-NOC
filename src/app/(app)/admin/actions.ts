@@ -4,71 +4,34 @@ import { revalidatePath } from "next/cache";
 import { runAction, unwrap, UserError, type ActionState } from "@/lib/action";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
-import { readStatement, type Section } from "@/lib/roster";
-import { listTabs } from "@/lib/sheets/client";
-import { progress } from "./progress";
-import { parseSheetId } from "@/lib/sheet-id";
+import { sectionName } from "@/lib/college";
+import { isSemester, parseStaff } from "@/lib/import";
 import { createServiceClient } from "@/lib/supabase/service";
 import { isCollegeEmail, normalizeEmail } from "@/lib/usn";
 
-/** Finds the sheet's first tab and refuses it if the layout cannot be read. */
-async function checkSheet(address: string) {
-  const sheetId = parseSheetId(address);
-  if (!sheetId) throw new UserError("Paste the address of the attendance sheet.");
-  const [sheetTab] = await listTabs(sheetId);
-  const checked = { sheet_id: sheetId, sheet_tab: sheetTab, validated_at: new Date().toISOString() };
-  return { checked, statement: await readStatement(checked) };
-}
-
-export async function registerSection(_: ActionState, form: FormData): Promise<ActionState> {
+export async function addSection(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireRole("admin");
-    const text = (name: string) => String(form.get(name) ?? "").trim();
-    const section = {
-      department: text("department").toUpperCase(),
-      semester: Number(text("semester")),
-      name: text("name").toUpperCase(),
-    };
+    const text = (name: string) => String(form.get(name) ?? "").trim().toUpperCase();
+    const section = { department: text("department"), semester: Number(text("semester")), name: text("name") };
     if (!section.department || !section.name) throw new UserError("Fill in the department and section.");
-    if (!Number.isInteger(section.semester) || section.semester < 1 || section.semester > 8) {
-      throw new UserError("Semester must be from 1 to 8.");
-    }
-    const { checked, statement } = await checkSheet(text("sheet"));
-    const result = await createServiceClient().from("sections").insert({ ...section, ...checked });
-    if (result.error?.code === "23505") throw new UserError("This section or this sheet is already registered.");
+    if (!isSemester(section.semester)) throw new UserError("Semester must be from 1 to 8.");
+    const result = await createServiceClient().from("sections").insert(section);
+    if (result.error?.code === "23505") throw new UserError("This section already exists.");
     unwrap(result);
-    await audit(user.email, "section registered", `${section.department} ${section.semester}${section.name}`);
-    revalidatePath("/admin");
-    return `Registered with ${statement.students.length} students and ${statement.subjects.length} subjects and labs. Next, press Add emails below.`;
-  });
-}
-
-/** Checks a section's sheet again, or moves it to a newer sheet if one is given. Contacts stay. */
-export async function recheckSection(_: ActionState, form: FormData): Promise<ActionState> {
-  return runAction(async () => {
-    const user = await requireRole("admin");
-    const service = createServiceClient();
-    const section = unwrap(await service.from("sections").select().eq("id", form.get("id")).single()) as Section;
-    const { checked, statement } = await checkSheet(String(form.get("sheet") ?? "").trim() || section.sheet_id);
-    const result = await service.from("sections").update(checked).eq("id", section.id);
-    if (result.error?.code === "23505") throw new UserError("Another section already uses this sheet.");
-    unwrap(result);
-    if (checked.sheet_id !== section.sheet_id) {
-      await audit(user.email, "attendance sheet changed", `${section.department} ${section.semester}${section.name}`);
-    }
-    revalidatePath("/admin");
-    return `The sheet is fine. ${progress(statement, section.contacts)}`;
+    await audit(user.email, "section added", sectionName(section));
+    revalidatePath("/admin", "layout");
+    return `${sectionName(section)} added.`;
   });
 }
 
 export async function removeSection(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireRole("admin");
-    const section = unwrap(
-      await createServiceClient().from("sections").delete().eq("id", form.get("id")).select().single(),
-    ) as Section;
-    await audit(user.email, "section removed", `${section.department} ${section.semester}${section.name}`);
-    revalidatePath("/admin");
+    const result = await createServiceClient().from("sections").delete().eq("id", form.get("id")).select().single();
+    if (result.error?.code === "23503") throw new UserError("This section still has students. Move or remove them first.");
+    await audit(user.email, "section removed", sectionName(unwrap(result)));
+    revalidatePath("/admin", "layout");
     return "Removed.";
   });
 }
@@ -104,15 +67,21 @@ export async function assignRole(_: ActionState, form: FormData): Promise<Action
   return runAction(async () => {
     const user = await requireRole("admin");
     const email = normalizeEmail(String(form.get("email") ?? ""));
+    const name = String(form.get("name") ?? "").trim();
     const role = String(form.get("role"));
     const department = String(form.get("department") ?? "").trim().toUpperCase() || null;
     if (!isCollegeEmail(email)) throw new UserError("The email must end in @hkbk.edu.in.");
     if (!ROLES.includes(role)) throw new UserError("Choose a role.");
     if (role === "hod" && !department) throw new UserError("Enter the HOD's department.");
     if (email === user.email && role !== "admin") throw new UserError("You cannot take the admin role away from yourself.");
-    const result = await createServiceClient()
+    const service = createServiceClient();
+    // A staff role opens other students' records. An admin already sees them all.
+    if (role !== "admin" && unwrap(await service.from("students").select("usn").eq("email", email).maybeSingle())) {
+      throw new UserError(`${email} is in the student list, so it cannot be ${role}.`);
+    }
+    const result = await service
       .from("staff_roles")
-      .upsert({ email, role, department, assigned_by: user.email, assigned_at: new Date().toISOString() });
+      .upsert({ email, ...(name && { name }), role, department, assigned_by: user.email, assigned_at: new Date().toISOString() });
     if (result.error?.code === "23505") {
       throw new UserError(`${department} already has an HOD. Change that person's role first.`);
     }
@@ -120,6 +89,19 @@ export async function assignRole(_: ActionState, form: FormData): Promise<Action
     await audit(user.email, "role assigned", `${email}: ${role}${department ? ` (${department})` : ""}`);
     revalidatePath("/admin/roles");
     return `${email} is now ${role}.`;
+  });
+}
+
+export async function importStaff(_: ActionState, form: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const user = await requireRole("admin");
+    const { rows, problems } = parseStaff(String(form.get("rows") ?? ""));
+    if (problems.length > 0) throw new UserError("Nothing was saved. Fix these first:", problems);
+    if (rows.length === 0) throw new UserError("Paste at least one person.");
+    const department = String(form.get("department") ?? "").trim().toUpperCase() || null;
+    unwrap(await createServiceClient().rpc("import_staff", { p_actor: user.email, p_department: department, p_rows: rows }));
+    revalidatePath("/admin", "layout");
+    return `${rows.length} saved.`;
   });
 }
 

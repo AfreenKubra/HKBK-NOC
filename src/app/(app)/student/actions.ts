@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { runAction, unwrap, UserError, type ActionState } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
+import { linkStudent } from "@/lib/college";
 import { storeCondonationDocument } from "@/lib/documents";
 import { sendPendingEmails } from "@/lib/notify";
-import { applyForNoc, linkStudent } from "@/lib/roster";
 import { loadStudentRequest } from "@/lib/student";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -18,8 +18,7 @@ function changed(requestId: string) {
 export async function findMyUsn(): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireRole("student");
-    const section = await linkStudent(user);
-    if (!section) throw new UserError(`${user.email} is not in any section yet. Ask your class teacher to have the admin add it.`);
+    if (!(await linkStudent(user.id))) throw new UserError(`${user.email} is not in the student list yet. Ask your class teacher to have the admin add it.`);
     revalidatePath("/student");
     return "Found you.";
   });
@@ -28,7 +27,7 @@ export async function findMyUsn(): Promise<ActionState> {
 export async function apply(): Promise<ActionState> {
   return runAction(async () => {
     const user = await requireRole("student");
-    changed(await applyForNoc(user));
+    changed(unwrap(await createServiceClient().rpc("submit_application", { p_student: user.id })));
     return "Checked.";
   });
 }

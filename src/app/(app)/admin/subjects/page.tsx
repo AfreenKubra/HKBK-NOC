@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { ActionForm } from "@/components/action-form";
+import { unwrap } from "@/lib/action";
+import { requireRole } from "@/lib/auth";
+import { createServiceClient } from "@/lib/supabase/service";
+import { removeSubject, saveSubjects } from "./actions";
+
+export const metadata: Metadata = { title: "Subjects" };
+
+interface Subject {
+  id: string;
+  department: string;
+  semester: number;
+  code: string;
+  name: string;
+  elective: boolean;
+}
+
+export default async function SubjectsPage() {
+  await requireRole("admin");
+  const subjects: Subject[] =
+    unwrap(await createServiceClient().from("subjects").select().order("department").order("semester").order("code")) ?? [];
+  const groups = Map.groupBy(subjects, (s) => `${s.department} semester ${s.semester}`);
+
+  return (
+    <>
+      <div>
+        <h1>Subjects</h1>
+        <p className="mt-1 text-soft">Every section in a semester takes these subjects and labs. Each one is cleared by its own teacher.</p>
+      </div>
+
+      <section className="panel">
+        <h2>Add or update subjects</h2>
+        <ActionForm action={saveSubjects} className="mt-4">
+          <div className="grid max-w-md gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="department" className="label">Department</label>
+              <input id="department" name="department" defaultValue={subjects[0]?.department} placeholder="AIML" required className="field" />
+            </div>
+            <div>
+              <label htmlFor="semester" className="label">Semester</label>
+              <select id="semester" name="semester" required className="field">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n}>{n}</option>)}
+              </select>
+            </div>
+          </div>
+          <label htmlFor="rows" className="label mt-4">Subjects and labs, one per line: code, name</label>
+          <textarea
+            id="rows"
+            name="rows"
+            rows={6}
+            required
+            spellCheck={false}
+            placeholder={"BAI501, Machine Learning\nBAI515A, Computer Vision, elective"}
+            className="field font-mono text-sm"
+          />
+          <p className="mt-2 text-sm text-soft">
+            Write “elective” after a third comma if only some students take it. A lab with the same code as its theory paper is saved as
+            CODE-LAB.
+          </p>
+          <button className="btn mt-4">Save subjects</button>
+        </ActionForm>
+      </section>
+
+      {[...groups].map(([title, list]) => (
+        <section key={title} className="panel">
+          <h2>{title}</h2>
+          <ul className="mt-3 border-t border-ink">
+            {list.map((subject) => (
+              <li key={subject.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-rule py-2">
+                <p>
+                  <span className="mr-3 font-mono text-sm">{subject.code}</span>
+                  {subject.name}
+                  {subject.elective && <span className="text-soft"> (elective)</span>}
+                </p>
+                <ActionForm
+                  action={removeSubject}
+                  confirm={`Remove ${subject.name}? The attendance entered for it is deleted too, and this cannot be undone.`}
+                >
+                  <input type="hidden" name="id" value={subject.id} />
+                  <button className="link cursor-pointer text-sm">Remove</button>
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}

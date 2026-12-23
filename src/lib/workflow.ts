@@ -1,12 +1,11 @@
 import { STAGES, type Approval, type ExamWindow, type NocRequest, type Stage } from "./types";
 
-/** True when the row waits on its approver now: every earlier stage has approved. */
-export function isActionable(
+/** True when it is this row's turn: the request is open and every earlier stage has approved. */
+export function isReached(
   approval: Approval,
   all: Pick<Approval, "stage" | "decision">[],
   request: Pick<NocRequest, "status" | "condonation_doc_path">,
 ): boolean {
-  if (approval.decision !== "pending") return false;
   if (["ineligible", "rejected", "approved", "hall_ticket_issued"].includes(request.status)) return false;
   if (approval.stage === "condonation_class" && !request.condonation_doc_path) return false;
   const order = STAGES.indexOf(approval.stage);

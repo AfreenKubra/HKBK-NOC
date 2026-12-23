@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { SelectAll } from "@/components/select-all";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
 import { STAGE_LABEL, STAGES, type Approval, type NocRequest } from "@/lib/types";
-import { isActionable } from "@/lib/workflow";
+import { isReached } from "@/lib/workflow";
 import { approveSelected, decide } from "./actions";
-import { SelectAll } from "./select-all";
 
 export const metadata: Metadata = { title: "To approve" };
 export const maxDuration = 60;
@@ -20,13 +20,14 @@ export default async function InboxPage() {
   let query = createServiceClient()
     .from("approvals")
     .select("*, noc_requests!inner(*, approvals(stage, decision))")
-    .eq("decision", "pending")
+    .in("decision", ["pending", "hold"])
     .not("noc_requests.status", "in", "(ineligible,rejected,approved,hall_ticket_issued)");
   // An admin can stand in for any approver, so they see everyone's.
   if (user.role !== "admin") query = query.eq("approver_email", user.email);
-  const pending = unwrap(await query.limit(1000)) as unknown as Item[];
-
-  const items = pending.filter((item) => isActionable(item, item.noc_requests.approvals, item.noc_requests));
+  const open = unwrap(await query.limit(1000)) as unknown as Item[];
+  const reached = open.filter((item) => isReached(item, item.noc_requests.approvals, item.noc_requests));
+  const items = reached.filter((item) => item.decision === "pending");
+  const held = reached.filter((item) => item.decision === "hold");
   const groups = Map.groupBy(items, (item) =>
     item.stage === "subject" ? `${item.subject_code} ${item.subject_name}` : STAGE_LABEL[item.stage],
   );
@@ -40,7 +41,7 @@ export default async function InboxPage() {
           {items.length === 0
             ? "Nothing is waiting for you."
             : `${items.length} waiting for you.`}
-          {pending.length > items.length && ` ${pending.length - items.length} more will reach you after earlier steps.`}
+          {open.length > reached.length && ` ${open.length - reached.length} more will reach you after earlier steps.`}
         </p>
       </div>
       {[...groups]
@@ -48,6 +49,29 @@ export default async function InboxPage() {
         .map(([title, list], index) => (
           <Group key={title} id={`group-${index}`} title={title} items={list} userEmail={user.email} />
         ))}
+      {held.length > 0 && (
+        <section className="panel">
+          <h2>On hold</h2>
+          <p className="mt-1 text-sm text-soft">These wait for the student to reply. Approve one yourself if it is already settled.</p>
+          <ul className="mt-4 border-t border-ink">
+            {held.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
+                <div>
+                  <p className="font-medium">{item.noc_requests.student_name}</p>
+                  <p className="text-sm text-soft">
+                    <span className="font-mono">{item.noc_requests.usn}</span>,{" "}
+                    {item.stage === "subject" ? item.subject_name : STAGE_LABEL[item.stage]}: {item.reason}
+                  </p>
+                </div>
+                <ActionForm action={decide}>
+                  <Ids item={item} />
+                  <button name="decision" value="approved" className="btn btn-quiet">Approve now</button>
+                </ActionForm>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

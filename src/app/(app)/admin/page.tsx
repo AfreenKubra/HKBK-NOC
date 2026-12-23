@@ -39,10 +39,11 @@ export default async function AdminPage() {
         {sections.length === 0 && <p className="mt-2 text-soft">None yet.</p>}
         <ul className="mt-3 border-t border-ink">
           {sections.map((section) => {
-            const { students = 0, subjects = 0, without_teacher = 0, without_mentor = 0 } = progress.get(section.id) ?? {};
+            const { students = 0, subjects = 0, without_teacher = 0, without_mentor = 0, without_email = 0 } = progress.get(section.id) ?? {};
             const missing = [
               students === 0 && "no students",
               subjects === 0 && "no subjects",
+              without_email > 0 && `${plural(without_email, "student")} without a USN and email`,
               !section.class_teacher_email && "no class teacher",
               without_teacher > 0 && `${plural(without_teacher, "subject")} without a teacher`,
               without_mentor > 0 && `${plural(without_mentor, "student")} without a mentor`,
@@ -57,7 +58,8 @@ export default async function AdminPage() {
                   {missing.length > 0 && <p className="text-sm text-stop">To do: {missing.join(", ")}</p>}
                 </div>
                 <div className="flex flex-wrap items-start gap-3">
-                  <Link href={`/admin/sections/${section.id}`} className="btn">Choose teachers</Link>
+                  {without_email > 0 && <Link href={`/admin/sections/${section.id}/details`} className="btn">Add missing details</Link>}
+                  <Link href={`/admin/sections/${section.id}`} className={without_email > 0 ? "btn btn-quiet" : "btn"}>Choose teachers</Link>
                   {students === 0 && (
                     <ActionForm action={removeSection} confirm="Remove this empty section and the teachers chosen for it?">
                       <input type="hidden" name="id" value={section.id} />

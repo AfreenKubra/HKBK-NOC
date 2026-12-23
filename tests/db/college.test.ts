@@ -17,11 +17,19 @@ const importStudents = (rows: Record<string, unknown>[]) =>
   });
 
 describe("final attendance", () => {
-  it("rounds each subject, then their average, then adds credit, as the department's statement does", async () => {
+  it("rounds the average of the subjects up, then adds credit, as the department's statement does", async () => {
     const { usn } = await dept.student();
-    await must(save(dept.ml, dept.emails.rao, usn, { held: 47, attended: 34 })); // 72.3 -> 72
-    await must(save(dept.nlp, dept.emails.sen, usn, { held: 11, attended: 8 })); // 72.7 -> 73
-    expect(await totals(usn)).toMatchObject({ average: 73, final: 73, missing: [] }); // 72.5 -> 73
+    await must(save(dept.ml, dept.emails.rao, usn, { held: 47, attended: 34 })); // 72.34
+    await must(save(dept.nlp, dept.emails.sen, usn, { held: 11, attended: 8 })); // 72.73
+    expect(await totals(usn)).toMatchObject({ average: 73, final: 73, missing: [] }); // 72.53 -> 73
+    await must(save(dept.nlp, dept.emails.sen, usn, { held: 47, attended: 34 }));
+    expect((await totals(usn)).final).toBe(73); // 72.34 -> 73
+    // Thirds leave a tail of decimals, which must not push a whole number up.
+    await must(save(dept.ml, dept.emails.rao, usn, { held: 3, attended: 2 }));
+    await must(save(dept.nlp, dept.emails.sen, usn, { held: 6, attended: 5 }));
+    expect((await totals(usn)).final).toBe(75);
+    await must(save(dept.ml, dept.emails.rao, usn, { held: 47, attended: 34 }));
+    await must(save(dept.nlp, dept.emails.sen, usn, { held: 47, attended: 34 }));
     await must(server.from("attendance_credits").insert({ usn, section_id: dept.section.id, medical: 5, updated_by: "test" }).select());
     expect((await totals(usn)).final).toBe(78);
     await must(server.from("attendance_credits").update({ events: 50 }).eq("usn", usn).select());
@@ -160,5 +168,46 @@ describe("the student list", () => {
     await must(add(dept.emails.hod));
     const row = await must(server.from("staff_roles").select("role, name").eq("email", dept.emails.hod).single());
     expect(row).toEqual({ role: "hod", name: "Someone" });
+  });
+});
+
+describe("a section loaded from an attendance statement", () => {
+  const load = async () => {
+    await must(server.from("allotments").update({ faculty_email: null, sheet_faculty: "Prof. Rao" }).eq("section_id", dept.section.id).select());
+    const key = `PENDING-${dept.code}-01`;
+    await must(server.from("students").insert({ usn: key, name: "Asha Khan", section_id: dept.section.id }).select());
+    await must(save(dept.ml, dept.emails.admin, key, { held: 10, attended: 9 }));
+    return { key, usn: `1HK${dept.code.slice(1, 5)}7`, email: dept.email("asha") };
+  };
+  const add = (faculty: object[], students: object[]) =>
+    server.rpc("add_details", { p_actor: dept.emails.admin, p_section: dept.section.id, p_faculty: faculty, p_students: students });
+
+  it("keeps the attendance when the USN is added, and allots the teacher by name", async () => {
+    const student = await load();
+    expect(await must(server.from("allotment_progress").select("faculty_name").eq("id", dept.ml).single())).toEqual({ faculty_name: "Prof. Rao" });
+    await must(add([{ name: "Prof. Rao", email: dept.email("newrao") }], [student]));
+    const row = await totals(student.usn);
+    expect(row).toMatchObject({ average: 90 });
+    const { data } = await server.from("allotments").select("faculty_email").eq("section_id", dept.section.id);
+    expect(data).toEqual([{ faculty_email: dept.email("newrao") }, { faculty_email: dept.email("newrao") }]);
+  });
+  it("is completed by pasting the student list as well", async () => {
+    const { usn, email } = await load();
+    await must(importStudents([{ usn, email, name: "asha khan" }]));
+    expect(await totals(usn)).toMatchObject({ average: 90 });
+    expect(await must(server.from("students").select("usn").eq("section_id", dept.section.id))).toEqual([{ usn }]);
+  });
+  it("refuses an email or USN in use, and saves nothing", async () => {
+    const student = await load();
+    const taken = await dept.student();
+    const teacher = [{ name: "Prof. Rao", email: dept.email("newrao") }];
+    expect((await add(teacher, [{ ...student, usn: taken.usn }])).error?.message).toContain(taken.usn);
+    expect((await add(teacher, [{ ...student, email: dept.emails.rao }])).error?.message).toContain("cannot be students");
+    expect((await add([{ name: "Prof. Rao", email: taken.email }], [])).error?.message).toContain("cannot be staff");
+    expect((await server.from("staff_roles").select().eq("email", dept.email("newrao"))).data).toHaveLength(0);
+  });
+  it("does not accept an email without a USN", async () => {
+    const { key, email } = await load();
+    expect((await server.from("students").update({ email }).eq("usn", key)).error?.code).toBe("23514");
   });
 });

@@ -70,8 +70,12 @@ Everything is kept in the app. An admin sets up a semester in this order, and th
 
 Teachers then enter classes held and attended under **Attendance**, and can hold a student's NOC there before the student
 applies. The class teacher adds credit for medical leave, sports and events. **Final attendance** follows the department's
-own statement: each subject is rounded to a whole percentage, the average is rounded again, and credit is added as
+own statement: the average of the subjects is rounded up to a whole percentage, and credit is added as
 percentage points. So 74.5% counts as 75%.
+
+A section can also be loaded from an attendance statement that has names but no USNs or emails (an SQL insert, there is no
+page for it). Its students are kept under `PENDING-…` and its teachers by name, until **Add missing details** beside the
+section, or pasting the full student list, fills in the rest.
 
 A student cannot apply until every subject of their semester has a teacher and their attendance. For the next semester, move
 students to their new section under **Students**; attendance and credit start again.

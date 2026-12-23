@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readAttendance, readCredits } from "@/lib/attendance";
-import { parseStaff, parseStudents, parseSubjects } from "@/lib/import";
+import { parseStaff, parseStudents, parseSubjects, readDetails } from "@/lib/import";
 
 describe("pasted students", () => {
   it("reads spreadsheet rows, skipping the heading and empty lines", () => {
@@ -69,4 +69,33 @@ it("reads class credit, with empty as none", () => {
   expect(readCredits(form)).toEqual({ problems: [], rows: [{ usn: "U", medical: 5, sports: 0, events: 2.5 }] });
   form.set("sports", "-1");
   expect(readCredits(form).problems).toHaveLength(1);
+});
+
+describe("readDetails", () => {
+  const form = (rows: Record<string, string>[]) => {
+    const data = new FormData();
+    for (const row of rows) for (const [name, value] of Object.entries(row)) data.append(name, value);
+    return readDetails(data);
+  };
+  it("keeps filled rows, tidies them, and skips empty ones", () => {
+    expect(
+      form([
+        { faculty: "Prof. Rao", faculty_email: "Rao@hkbk.edu.in" },
+        { faculty: "Prof. Sen", faculty_email: "" },
+        { key: "PENDING-1", student: "Asha", usn: "1hk26ai001", email: "asha@hkbk.edu.in" },
+        { key: "PENDING-2", student: "Bilal", usn: "", email: "" },
+      ]),
+    ).toEqual({
+      faculty: [{ name: "Prof. Rao", email: "rao@hkbk.edu.in" }],
+      students: [{ key: "PENDING-1", usn: "1HK26AI001", email: "asha@hkbk.edu.in" }],
+      problems: [],
+    });
+  });
+  it("names the student whose row is half filled or repeated", () => {
+    const { problems } = form([
+      { key: "PENDING-1", student: "Asha", usn: "1HK26AI001", email: "" },
+      { key: "PENDING-2", student: "Bilal", usn: "1HK26AI001", email: "b@hkbk.edu.in" },
+    ]);
+    expect(problems).toEqual(["Asha: add the email too.", "USN 1HK26AI001 is listed twice."]);
+  });
 });

@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { Stamp, StatusText } from "@/components/stamp";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
+import { loadStudentAttendance, type StudentAttendance } from "@/lib/college";
 import { formatDateTime } from "@/lib/format";
 import { loadStudentRequest } from "@/lib/student";
 import { createUserClient } from "@/lib/supabase/server";
@@ -12,8 +13,6 @@ import { answerHold, apply, findMyUsn, uploadCondonation } from "./actions";
 import { Chat } from "./chat";
 
 export const metadata: Metadata = { title: "My NOC" };
-// Applying reads Google Sheets, which can take a few seconds when it is busy.
-export const maxDuration = 60;
 
 export default async function StudentPage() {
   const user = await requireRole("student");
@@ -22,7 +21,7 @@ export default async function StudentPage() {
       <section className="panel max-w-xl">
         <h1>We could not find your USN</h1>
         <p className="mt-2">
-          <strong>{user.email}</strong> is not in any section sheet yet. Ask your class teacher to add this exact address, then
+          <strong>{user.email}</strong> is not in the student list yet. Ask your class teacher to have the admin add this exact address, then
           look again. Staff members need a role from the admin instead.
         </p>
         <ActionForm action={findMyUsn} className="mt-4">
@@ -33,9 +32,10 @@ export default async function StudentPage() {
   }
 
   const supabase = await createUserClient();
-  const [{ window, requestWindow, request, approvals }, notifications] = await Promise.all([
+  const [{ window, requestWindow, request, approvals }, notifications, attendance] = await Promise.all([
     loadStudentRequest(user),
     supabase.from("notifications").select("id, message, created_at").order("created_at", { ascending: false }).limit(10),
+    loadStudentAttendance(user.usn),
   ]);
   const holds = approvals.filter((a) => a.decision === "hold");
   const rejected = approvals.find((a) => a.decision === "rejected");
@@ -144,6 +144,8 @@ export default async function StudentPage() {
         </section>
       )}
 
+      {attendance && attendance.subjects.length > 0 && <Attendance attendance={attendance} applied={Boolean(request)} />}
+
       {process.env.GEMINI_API_KEY && <Chat />}
 
       {(unwrap(notifications) ?? []).length > 0 && (
@@ -160,6 +162,44 @@ export default async function StudentPage() {
         </section>
       )}
     </>
+  );
+}
+
+function Attendance({ attendance, applied }: { attendance: StudentAttendance; applied: boolean }) {
+  const credit = attendance.medical + attendance.sports + attendance.events;
+  return (
+    <section className="panel">
+      <h2>Attendance this semester</h2>
+      <p className="mt-1 text-soft">
+        {attendance.average === null ? (
+          "No attendance has been entered yet."
+        ) : (
+          <>
+            <strong className="text-ink">{attendance.final}%</strong>
+            {credit > 0 && ` (average ${attendance.average}% plus ${credit} for medical leave, sports or events)`}
+            {attendance.missing.length > 0 && ", so far"}
+          </>
+        )}
+      </p>
+      <ul className="mt-4 border-t border-ink">
+        {attendance.subjects.map((subject) => (
+          <li key={subject.code} className="flex flex-wrap justify-between gap-x-6 border-b border-rule py-2 text-sm">
+            <span>
+              {subject.name}
+              {/* Once applied, the clearance slip shows the hold and takes the reply. */}
+              {subject.hold_reason && !applied && (
+                <span className="block text-stop">
+                  {subject.faculty_name ?? "Your teacher"} will hold your NOC: {subject.hold_reason}
+                </span>
+              )}
+            </span>
+            <span className="text-soft">
+              {subject.percent === null ? "Not entered yet" : `${subject.attended} of ${subject.held}, ${subject.percent}%`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

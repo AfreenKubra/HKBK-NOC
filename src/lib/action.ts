@@ -1,5 +1,4 @@
 import "server-only";
-import { SheetError } from "./sheets/client";
 
 /** What a form shows after it is submitted. */
 export type ActionState = { ok: boolean; message: string; details?: string[] } | null;
@@ -27,7 +26,6 @@ export async function runAction(work: () => Promise<string>): Promise<ActionStat
     return { ok: true, message: await work() };
   } catch (error) {
     if (error instanceof UserError) return { ok: false, message: error.message, details: error.details };
-    if (error instanceof SheetError) return { ok: false, message: error.message };
     // redirect() works by throwing; Next.js marks those errors with a digest.
     if (error instanceof Error && "digest" in error) throw error;
     console.error(error);

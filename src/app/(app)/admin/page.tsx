@@ -1,88 +1,87 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
-import { serviceAccountEmail } from "@/lib/sheets/client";
-import { createUserClient } from "@/lib/supabase/server";
-import { recheckSection, registerSection, removeSection, saveSettings } from "./actions";
+import { loadSections } from "@/lib/college";
+import { plural } from "@/lib/format";
+import { createServiceClient } from "@/lib/supabase/service";
+import { addSection, removeSection, saveSettings } from "./actions";
 
 export const metadata: Metadata = { title: "Sections" };
-export const maxDuration = 60;
 
 export default async function AdminPage() {
   await requireRole("admin");
-  const supabase = await createUserClient();
-  const [sectionRows, settingsRow] = await Promise.all([
-    supabase.from("sections").select().order("department").order("semester").order("name"),
-    supabase.from("settings").select().single(),
+  const service = createServiceClient();
+  const [sections, progressRows, settingsRow] = await Promise.all([
+    loadSections(),
+    service.from("section_progress").select(),
+    service.from("settings").select().single(),
   ]);
-  const sections = unwrap(sectionRows) ?? [];
+  const progress = new Map((unwrap(progressRows) ?? []).map((row) => [row.id, row]));
   const settings = unwrap(settingsRow);
-  const reader = serviceAccountEmail();
 
   return (
     <>
       <h1>Sections and rules</h1>
       <section className="panel">
-        <h2>Register a section</h2>
-        <p className="mt-1 text-sm text-soft">
-          {reader ? (
-            <>First share both sheets as Viewer with <span className="font-mono text-ink">{reader}</span>.</>
-          ) : (
-            "Google Sheets is not set up yet: GOOGLE_SERVICE_ACCOUNT_BASE64 is missing."
-          )}{" "}
-          Both are checked before they are saved, and everyone named as an approver becomes staff.
-        </p>
-        <ActionForm action={registerSection} className="mt-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field name="department" label="Department" placeholder="AIML" />
-            <Field name="semester" label="Semester" type="number" min={1} max={8} />
-            <Field name="name" label="Section" placeholder="A" />
-            <div className="sm:col-span-3">
-              <Field name="sheet" label="Department attendance sheet" placeholder="https://docs.google.com/spreadsheets/d/…" />
-            </div>
-            <div className="sm:col-span-3">
-              <Field name="contacts" label="Contacts sheet (emails, USNs and mentors)" placeholder="https://docs.google.com/spreadsheets/d/…" />
-            </div>
-          </div>
-          <button className="btn mt-4">Check and register</button>
-        </ActionForm>
+        <h2>Setting up a semester</h2>
+        <ol className="mt-2 list-decimal space-y-1 pl-5">
+          <li>Add your teachers under <Link href="/admin/roles" className="link">Staff</Link>.</li>
+          <li>Paste your students under <Link href="/admin/students" className="link">Students</Link>. Their sections appear below.</li>
+          <li>Write each semester&apos;s subjects under <Link href="/admin/subjects" className="link">Subjects</Link>.</li>
+          <li>Press Choose teachers beside each section. Teachers can then enter attendance.</li>
+        </ol>
       </section>
 
-      {sections.length > 0 && (
-        <section className="panel">
-          <h2>Registered sections</h2>
-          <ul className="mt-3 border-t border-ink">
-            {sections.map((section) => (
-              <li key={section.id} className="flex flex-wrap items-start justify-between gap-4 border-b border-rule py-4">
+      <section className="panel">
+        <h2>Sections</h2>
+        {sections.length === 0 && <p className="mt-2 text-soft">None yet.</p>}
+        <ul className="mt-3 border-t border-ink">
+          {sections.map((section) => {
+            const { students = 0, subjects = 0, without_teacher = 0, without_mentor = 0 } = progress.get(section.id) ?? {};
+            const missing = [
+              students === 0 && "no students",
+              subjects === 0 && "no subjects",
+              !section.class_teacher_email && "no class teacher",
+              without_teacher > 0 && `${plural(without_teacher, "subject")} without a teacher`,
+              without_mentor > 0 && `${plural(without_mentor, "student")} without a mentor`,
+            ].filter(Boolean);
+            return (
+              <li key={section.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-rule py-4">
                 <div>
                   <p className="font-medium">{section.department} semester {section.semester}, section {section.name}</p>
                   <p className="text-sm text-soft">
-                    <a className="link" href={`https://docs.google.com/spreadsheets/d/${section.sheet_id}`} target="_blank" rel="noreferrer">Attendance sheet</a>
-                    {", "}
-                    <a className="link" href={`https://docs.google.com/spreadsheets/d/${section.contacts_sheet_id}`} target="_blank" rel="noreferrer">contacts sheet</a>
-                    {section.validated_at && `, last checked ${formatDateTime(section.validated_at)}`}
-                    {section.has_electives && ", has electives"}
+                    <Link href={`/admin/students?section=${section.id}`} className="link">{plural(students, "student")}</Link>, {plural(subjects, "subject")}
                   </p>
+                  {missing.length > 0 && <p className="text-sm text-stop">To do: {missing.join(", ")}</p>}
                 </div>
                 <div className="flex flex-wrap items-start gap-3">
-                  <ActionForm action={recheckSection} className="max-w-md">
-                    <input type="hidden" name="id" value={section.id} />
-                    <label htmlFor={`sheet-${section.id}`} className="label">New attendance sheet, if there is one</label>
-                    <input id={`sheet-${section.id}`} name="sheet" className="field" />
-                    <button className="btn btn-quiet mt-3">Check again</button>
-                  </ActionForm>
-                  <ActionForm action={removeSection} confirm="Remove this section? Its students cannot apply until it is registered again. Existing requests stay.">
-                    <input type="hidden" name="id" value={section.id} />
-                    <button className="btn btn-stop">Remove</button>
-                  </ActionForm>
+                  <Link href={`/admin/sections/${section.id}`} className="btn">Choose teachers</Link>
+                  {students === 0 && (
+                    <ActionForm action={removeSection} confirm="Remove this empty section and the teachers chosen for it?">
+                      <input type="hidden" name="id" value={section.id} />
+                      <button className="btn btn-stop">Remove</button>
+                    </ActionForm>
+                  )}
                 </div>
               </li>
-            ))}
-          </ul>
-        </section>
-      )}
+            );
+          })}
+        </ul>
+        <details className="mt-4">
+          <summary className="link cursor-pointer text-sm">Add an empty section</summary>
+          <p className="mt-2 text-sm text-soft">Only needed before moving students into a semester that has no sections yet.</p>
+          <ActionForm action={addSection} className="mt-3">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field name="department" label="Department" placeholder="AIML" />
+              <Field name="semester" label="Semester" type="number" min={1} max={8} />
+              <Field name="name" label="Section" placeholder="A" />
+            </div>
+            <button className="btn mt-4">Add section</button>
+          </ActionForm>
+        </details>
+      </section>
 
       <section className="panel">
         <h2>Attendance rules</h2>

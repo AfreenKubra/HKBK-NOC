@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isTrustedIdentity } from "@/lib/auth";
-import { linkStudent } from "@/lib/roster";
+import { linkStudent } from "@/lib/college";
 import { safePath } from "@/lib/safe-path";
 import { appUrl } from "@/lib/env";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -31,8 +31,8 @@ export async function GET(request: NextRequest) {
 
   const role = await service.from("staff_roles").select("role").eq("email", email).maybeSingle();
   if (!role.error && !role.data) {
-    // The student page offers another try, so a busy Google Sheet must not block sign-in.
-    await linkStudent({ id: user.id, email }).catch((cause) => console.error("Linking the USN at sign-in failed", cause));
+    // The student page offers another try, so this must not block sign-in.
+    await linkStudent(user.id).catch((cause) => console.error("Linking the USN at sign-in failed", cause));
   }
   return to(safePath(request.nextUrl.searchParams.get("next")));
 }

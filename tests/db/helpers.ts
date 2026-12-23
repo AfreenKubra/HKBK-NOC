@@ -24,11 +24,11 @@ export async function must<T>(query: PromiseLike<{ data: T; error: { message: st
 }
 
 /** Signs in as someone, returning a client that row-level security applies to. */
-export async function person(email: string, usn?: string, sectionId?: string) {
+export async function person(email: string, usn?: string) {
   const created = await server.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
   if (created.error) throw created.error;
   const id = created.data.user.id;
-  await must(server.from("profiles").insert({ id, email, usn, section_id: sectionId }).select());
+  await must(server.from("profiles").insert({ id, email, usn }).select());
   const client = createClient(url, publishableKey!, options);
   const { error } = await client.auth.signInWithPassword({ email, password: PASSWORD });
   if (error) throw error;
@@ -40,9 +40,6 @@ export async function department() {
   const tag = randomUUID().slice(0, 8);
   const email = (name: string) => `${name}.${tag}@hkbk.edu.in`;
   const code = `T${tag.toUpperCase()}`;
-  const section = await must(
-    server.from("sections").insert({ department: code, semester: 5, name: "A", sheet_id: tag, sheet_tab: "Sheet1", contacts_sheet_id: tag }).select().single(),
-  );
   const emails = {
     rao: email("rao"), sen: email("sen"), klass: email("class"), mentor: email("mentor"), hod: email("hod"),
     accounts: email("accounts"), exam: email("exam"), admin: email("admin"),
@@ -56,27 +53,46 @@ export async function department() {
       { email: emails.admin, role: "admin", department: null, assigned_by: "test" },
     ]).select(),
   );
+  const section = await must(
+    server.from("sections").insert({ department: code, semester: 5, name: "A", class_teacher_email: emails.klass }).select().single(),
+  );
+  const subjects = await must(
+    server.from("subjects").insert([
+      { department: code, semester: 5, code: "AI501", name: "ML" },
+      { department: code, semester: 5, code: "AI502", name: "NLP" },
+    ]).select().order("code"),
+  );
+  const allotments = await must(
+    server.from("allotments").insert(subjects.map((subject, i) => ({
+      section_id: section.id, subject_id: subject.id, faculty_email: [emails.rao, emails.sen][i],
+    }))).select(),
+  );
+  const [ml, nlp] = subjects.map((subject) => allotments.find((a) => a.subject_id === subject.id)!.id as string);
+  const mark = async (usn: string, percent: number, over: Record<string, unknown> = {}) => {
+    for (const allotment of [ml, nlp]) {
+      await must(server.rpc("save_attendance", {
+        p_allotment: allotment, p_actor: emails.admin,
+        p_rows: [{ usn, held: 100, attended: percent, enrolled: true, hold_reason: null, ...over }],
+      }));
+    }
+  };
   let roll = 0;
   return {
-    code, section, emails, email,
-    async student(options: { fees?: boolean } = {}) {
+    code, section, emails, email, ml, nlp, mark,
+    async student(options: { fees?: boolean; mentor?: string; attendance?: number } = {}) {
       roll += 1;
       const usn = `${tag.toUpperCase()}${roll}`;
+      const address = email(`student${roll}`);
+      await must(server.from("students").insert({
+        usn, name: `Student ${roll}`, email: address, section_id: section.id, mentor_email: options.mentor ?? emails.mentor,
+      }).select());
+      await mark(usn, options.attendance ?? 80);
       if (options.fees !== false) {
         await must(server.from("fee_status").insert({ usn, cleared: true, updated_by: "test" }).select());
       }
-      return { usn, ...(await person(email(`student${roll}`), usn, section.id)) };
+      return { usn, ...(await person(address, usn)) };
     },
-    apply: (studentId: string, attendance = 80, over: Record<string, unknown> = {}) =>
-      server.rpc("submit_application", {
-        p_student: studentId, p_name: "Test Student", p_attendance: attendance,
-        p_class_teacher: emails.klass, p_mentor: emails.mentor,
-        p_subjects: [
-          { code: "AI501", name: "ML", faculty_name: "Rao", faculty_email: emails.rao },
-          { code: "AI502", name: "NLP", faculty_name: "Sen", faculty_email: emails.sen },
-        ],
-        ...over,
-      }),
+    apply: (studentId: string) => server.rpc("submit_application", { p_student: studentId }),
   };
 }
 

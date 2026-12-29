@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { managedDepartment, requireRole } from "@/lib/auth";
 import { loadSections, sectionName } from "@/lib/college";
@@ -27,27 +27,24 @@ export default async function DetailsPage({ params }: PageProps<"/admin/sections
   }
 
   return (
-    <>
-      <div>
-        <Link href="/admin" className="link text-sm">Back to sections</Link>
-        <h1 className="mt-2">{sectionName(section)}: add missing details</h1>
-        <p className="mt-1 text-soft">
-          The attendance sheet has names only. Fill in as many as you know and save. You can come back for the rest.
-        </p>
-      </div>
-      {taught.size === 0 && students.length === 0 && <p className="panel">Nothing is missing here.</p>}
+    <Page
+      title={`${sectionName(section)}: add missing details`}
+      lead="The attendance sheet has names only. Fill in as many as you know and save. You can come back for the rest."
+      back={{ href: "/admin", label: "Back to sections" }}
+    >
+      {taught.size === 0 && students.length === 0 && <p className="text-lg">Nothing is missing here.</p>}
       {(taught.size > 0 || students.length > 0) && (
-        <ActionForm action={addDetails} resetOnSuccess={false}>
+        <ActionForm action={addDetails} announce resetOnSuccess={false}>
           <input type="hidden" name="id" value={id} />
           {taught.size > 0 && (
-            <section className="panel">
+            <section className="sheet">
               <h2>Teachers</h2>
-              <ul className="mt-3 border-t border-ink">
+              <ul className="mt-3 border-t border-rule">
                 {[...taught].map(([name, subjects]) => (
                   <li key={name} className="grid gap-x-6 gap-y-2 border-b border-rule py-3 sm:grid-cols-2 sm:items-center">
                     <div>
                       <p className="font-medium">{name}</p>
-                      <p className="text-sm text-soft">{subjects.join(", ")}</p>
+                      <p className="text-soft">{subjects.join(", ")}</p>
                     </div>
                     <input type="hidden" name="faculty" value={name} />
                     <input name="faculty_email" type="email" placeholder="name@hkbk.edu.in" aria-label={`Email of ${name}`} className="field" />
@@ -57,24 +54,26 @@ export default async function DetailsPage({ params }: PageProps<"/admin/sections
             </section>
           )}
           {students.length > 0 && (
-            <section className="panel mt-6">
+            <section className={taught.size > 0 ? "mt-10" : ""}>
               <h2>Students</h2>
-              <ul className="mt-3 border-t border-ink">
+              <ul className="mt-3 border-t border-rule">
                 {students.map(({ usn, name }) => (
-                  <li key={usn} className="grid gap-x-4 gap-y-2 border-b border-rule py-3 sm:grid-cols-[1.2fr_1fr_1.5fr] sm:items-center">
+                  <li key={usn} className="grid gap-x-6 gap-y-2 border-b border-rule py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.5fr)] sm:items-center">
                     <p className="font-medium">{name}</p>
                     <input type="hidden" name="key" value={usn} />
                     <input type="hidden" name="student" value={name} />
-                    <input name="usn" placeholder="USN" autoCapitalize="characters" aria-label={`USN of ${name}`} className="field font-mono" />
+                    <input name="usn" placeholder="USN" autoCapitalize="characters" aria-label={`USN of ${name}`} className="field" />
                     <input name="email" type="email" placeholder="name@hkbk.edu.in" aria-label={`Email of ${name}`} className="field" />
                   </li>
                 ))}
               </ul>
             </section>
           )}
-          <button className="btn mt-6">Save details</button>
+          <div className="save-bar">
+            <button className="btn">Save details</button>
+          </div>
         </ActionForm>
       )}
-    </>
+    </Page>
   );
 }

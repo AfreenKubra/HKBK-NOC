@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Bar } from "@/components/motion";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { formatDateTime, toIstInput } from "@/lib/format";
@@ -14,6 +16,12 @@ function state(window: ExamWindow, now: Date): "Open" | "Upcoming" | "Closed" {
   return now < new Date(window.closes_at) ? "Open" : "Closed";
 }
 
+/** How much of the window has passed, in percent. */
+function elapsed(window: ExamWindow, now: Date): number {
+  const opens = Date.parse(window.opens_at);
+  return (100 * (now.getTime() - opens)) / (Date.parse(window.closes_at) - opens);
+}
+
 export default async function ExamPage() {
   await requireRole("exam");
   const supabase = await createUserClient();
@@ -21,14 +29,27 @@ export default async function ExamPage() {
     await supabase.from("exam_windows").select("id, name, opens_at, closes_at").order("opens_at", { ascending: false }).limit(20),
   ) ?? []) as ExamWindow[];
   const now = new Date();
+  const open = windows.find((window) => state(window, now) === "Open");
 
   return (
-    <>
-      <div>
-        <h1>Application windows</h1>
-        <p className="mt-1 text-soft">Students can apply only while a window is open, once per window. All times are Indian time.</p>
-      </div>
-      <section className="panel">
+    <Page
+      title="Application windows"
+      lead="Students can apply only while a window is open, once per window. All times are Indian time."
+      aside={
+        <div className="w-full sm:w-72">
+          <p className="font-serif text-2xl leading-snug">{open ? `${open.name} is open` : "No window is open"}</p>
+          {open && (
+            <>
+              <div aria-hidden="true" className="mt-4 h-[3px] bg-rule">
+                <Bar percent={elapsed(open, now)} className="bg-ink" />
+              </div>
+              <p className="mt-2 text-soft">Closes {formatDateTime(open.closes_at)}</p>
+            </>
+          )}
+        </div>
+      }
+    >
+      <section className="sheet">
         <h2>Open a window</h2>
         <ActionForm action={createWindow} className="mt-4">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -49,16 +70,17 @@ export default async function ExamPage() {
         </ActionForm>
       </section>
       {windows.length > 0 && (
-        <section className="panel">
+        <section className="sheet">
           <h2>Windows</h2>
-          <ul className="mt-3 border-t border-ink">
+          <ul className="mt-3 border-t border-rule">
             {windows.map((window) => (
               <li key={window.id} className="flex flex-wrap items-end justify-between gap-4 border-b border-rule py-4">
                 <div>
-                  <p className="font-medium">
-                    {window.name} <span className={state(window, now) === "Open" ? "text-pass" : "text-soft"}>({state(window, now)})</span>
+                  <p className="text-lg font-medium">
+                    {window.name}{" "}
+                    <span className={state(window, now) === "Open" ? "text-pass" : "font-normal text-soft"}>({state(window, now)})</span>
                   </p>
-                  <p className="text-sm text-soft">{formatDateTime(window.opens_at)} to {formatDateTime(window.closes_at)}</p>
+                  <p className="text-soft">{formatDateTime(window.opens_at)} to {formatDateTime(window.closes_at)}</p>
                 </div>
                 <ActionForm action={changeClosing} resetOnSuccess={false}>
                   <input type="hidden" name="id" value={window.id} />
@@ -76,6 +98,6 @@ export default async function ExamPage() {
           </ul>
         </section>
       )}
-    </>
+    </Page>
   );
 }

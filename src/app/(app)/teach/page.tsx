@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Bar } from "@/components/motion";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { sectionName, type Allotment, type Section } from "@/lib/college";
@@ -24,25 +26,41 @@ export default async function TeachPage() {
   const classes: Section[] = unwrap(classRows) ?? [];
 
   return (
-    <>
-      <div>
-        <h1>Attendance</h1>
-        <p className="mt-1 text-soft">A student can apply for a NOC once every subject has their attendance.</p>
-      </div>
-      <section className="panel">
+    <Page
+      title="Attendance"
+      lead="A student can apply for a NOC once every subject has their attendance."
+    >
+      <section className="sheet">
         <h2>{user.role === "admin" ? "All subjects" : "Your subjects"}</h2>
-        {subjects.length === 0 && <p className="mt-2">No subject is allotted to you yet. The admin does that.</p>}
-        <ul className="mt-3 border-t border-ink">
+        {subjects.length === 0 && (
+          <p className="mt-2">
+            No subject is allotted to you yet.{" "}
+            {user.role === "staff" ? (
+              "The admin or your HOD does that."
+            ) : (
+              <>
+                You can choose teachers under <Link href="/admin" className="link">Sections</Link>.
+              </>
+            )}
+          </p>
+        )}
+        <ul className="mt-3 border-t border-rule">
           {subjects.map((subject) => (
-            <li key={subject.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
-              <div>
-                <p className="font-medium">
+            <li key={subject.id} className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-rule py-4">
+              <div className="min-w-60 flex-1">
+                <p className="text-lg leading-snug font-medium">
                   {subject.name}, {subject.department} {subject.semester}{subject.section_name}
                 </p>
-                <p className="text-sm text-soft">
-                  <span className="font-mono">{subject.code}</span>, entered for {subject.entered} of {plural(subject.students, "student")}
+                <p className="text-soft">
+                  <span className="text-[0.9375rem]">{subject.code}</span>, entered for {subject.entered} of {plural(subject.students, "student")}
                   {user.role === "admin" && `, ${subject.faculty_name ?? subject.faculty_email ?? "no teacher yet"}`}
                 </p>
+                <div aria-hidden="true" className="mt-3 h-[3px] max-w-md bg-rule">
+                  <Bar
+                    percent={subject.students > 0 ? (100 * subject.entered) / subject.students : 0}
+                    className={subject.entered < subject.students ? "bg-wait" : "bg-pass"}
+                  />
+                </div>
               </div>
               <Link href={`/teach/${subject.id}`} className={subject.entered < subject.students ? "btn" : "btn btn-quiet"}>
                 {subject.entered < subject.students ? "Enter attendance" : "Change"}
@@ -52,18 +70,18 @@ export default async function TeachPage() {
         </ul>
       </section>
       {classes.length > 0 && (
-        <section className="panel">
+        <section className="sheet">
           <h2>{user.role === "admin" ? "All classes" : user.role === "hod" ? "Classes in your department" : "Your class"}</h2>
-          <ul className="mt-3 border-t border-ink">
+          <ul className="mt-3 border-t border-rule">
             {classes.map((section) => (
               <li key={section.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
-                <p className="font-medium">{sectionName(section)}</p>
+                <p className="text-lg font-medium">{sectionName(section)}</p>
                 <Link href={`/teach/class/${section.id}`} className="btn btn-quiet">{user.role === "hod" && section.class_teacher_email !== user.email ? "See totals" : "See totals and add credit"}</Link>
               </li>
             ))}
           </ul>
         </section>
       )}
-    </>
+    </Page>
   );
 }

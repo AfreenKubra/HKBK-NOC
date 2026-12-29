@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Nav } from "@/components/nav";
+import { Toaster } from "@/components/toaster";
 import { currentUser } from "@/lib/auth";
 import type { Role } from "@/lib/types";
 
@@ -44,25 +46,20 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!user) redirect("/login?error=session");
   return (
     <>
-      <header className="border-b border-rule bg-sheet">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-          <Link href="/" className="font-semibold">
+      <header className="border-b border-ink">
+        <div className="wrap flex flex-wrap items-center gap-x-10 pt-2 pb-1 sm:pt-3">
+          <Link href="/" className="inline-flex min-h-11 items-center font-serif text-2xl">
             HKBK NOC
           </Link>
-          <nav aria-label="Main" className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-            {NAV[user.role].map(({ href, label }) => (
-              <Link key={href} href={href} className="underline-offset-4 hover:underline">
-                {label}
-              </Link>
-            ))}
-          </nav>
-          <form action="/auth/signout" method="post" className="ml-auto flex items-center gap-3 text-sm">
-            <span className="hidden text-soft sm:inline">{user.email}</span>
-            <button className="link cursor-pointer">Sign out</button>
+          <form action="/auth/signout" method="post" className="ml-auto flex items-center gap-6 text-[0.9375rem] sm:order-1">
+            <span className="hidden text-soft md:inline">{user.email}</span>
+            <button className="link min-h-11 cursor-pointer">Sign out</button>
           </form>
+          <Nav items={NAV[user.role]} />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">{children}</main>
+      <main>{children}</main>
+      <Toaster />
     </>
   );
 }

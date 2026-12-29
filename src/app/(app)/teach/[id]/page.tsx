@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import type { AttendanceRow } from "@/lib/attendance";
@@ -12,6 +13,8 @@ import { isUuid } from "@/lib/uuid";
 import { saveAttendance } from "../actions";
 
 export const metadata: Metadata = { title: "Enter attendance" };
+
+const COLUMNS = "md:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_minmax(0,1.4fr)]";
 
 export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) {
   const user = await requireRole("staff", "hod");
@@ -38,36 +41,38 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
   const applied = new Set((unwrap(appliedRows) ?? []).map((row) => row.usn));
 
   return (
-    <>
-      <div>
-        <Link href="/teach" className="link text-sm">Back to attendance</Link>
-        <h1 className="mt-2">{subject.name}, {subject.department} {subject.semester}{subject.section_name}</h1>
-        <p className="mt-1 text-soft">
-          Type the total classes held and how many each student attended, from the start of the semester. You can change it any time, but
-          a NOC that is already applied for keeps the figure it had.
-        </p>
-      </div>
-      <section className="panel">
+    <Page
+      title={`${subject.name}, ${subject.department} ${subject.semester}${subject.section_name}`}
+      lead="Type the total classes held and how many each student attended, from the start of the semester. You can change it any time, but a NOC that is already applied for keeps the figure it had."
+      back={{ href: "/teach", label: "Back to attendance" }}
+    >
+      <section className="sheet">
         {students.length === 0 ? (
           <p>This section has no students yet.</p>
         ) : (
-          <ActionForm action={saveAttendance} resetOnSuccess={false}>
+          <ActionForm action={saveAttendance} announce resetOnSuccess={false}>
             <input type="hidden" name="id" value={id} />
-            <div className="max-w-xs">
+            <div className="panel max-w-xl">
               <label htmlFor="class_held" className="label">Classes held, for everyone whose Held box is empty</label>
               <input id="class_held" name="class_held" inputMode="numeric" className="field" />
             </div>
-            <ul className="mt-5 border-t border-ink">
+            <div aria-hidden="true" className={`mt-8 hidden gap-x-3 pb-2 text-sm font-medium text-soft md:grid ${COLUMNS}`}>
+              <span>Student</span>
+              <span>Held</span>
+              <span>Attended</span>
+              <span>Hold the NOC</span>
+            </div>
+            <ul className="mt-8 border-t border-rule md:mt-0">
               {students.map(({ usn, name }) => {
                 const row = saved.get(usn);
                 return (
-                  <li key={usn} className="grid grid-cols-2 items-center gap-x-3 gap-y-2 border-b border-rule py-3 md:grid-cols-[1fr_5.5rem_5.5rem_1.4fr]">
+                  <li key={usn} className={`grid grid-cols-2 items-center gap-x-3 gap-y-2 border-b border-rule py-4 md:py-3 ${COLUMNS}`}>
                     <div className="col-span-2 md:col-span-1">
                       <p className="font-medium">{name}</p>
-                      <p className="font-mono text-sm text-soft">{showUsn(usn)}</p>
+                      <p className="text-[0.9375rem] text-soft">{showUsn(usn)}</p>
                       {subject.elective && (
-                        <label className="mt-1 flex items-center gap-2 text-sm">
-                          <input type="checkbox" name="not_taking" value={usn} defaultChecked={row?.enrolled === false} className="size-4 accent-pad" />
+                        <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
+                          <input type="checkbox" name="not_taking" value={usn} defaultChecked={row?.enrolled === false} className="size-5 cursor-pointer accent-ink" />
                           Does not take this elective
                         </label>
                       )}
@@ -75,8 +80,14 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
                     <input type="hidden" name="usn" value={usn} />
                     <input type="hidden" name="name" value={name} />
                     {/* Keyed by the saved value, so the number typed for the whole class shows up after saving. */}
-                    <input key={`held ${row?.held}`} name="held" inputMode="numeric" defaultValue={row?.held ?? ""} placeholder="Held" aria-label={`Classes held for ${name}`} className="field" />
-                    <input key={`attended ${row?.attended}`} name="attended" inputMode="numeric" defaultValue={row?.attended ?? ""} placeholder="Attended" aria-label={`Classes ${name} attended`} className="field" />
+                    <div>
+                      <span aria-hidden="true" className="label md:hidden">Held</span>
+                      <input key={`held ${row?.held}`} name="held" inputMode="numeric" defaultValue={row?.held ?? ""} placeholder="Held" aria-label={`Classes held for ${name}`} className="field field-box" />
+                    </div>
+                    <div>
+                      <span aria-hidden="true" className="label md:hidden">Attended</span>
+                      <input key={`attended ${row?.attended}`} name="attended" inputMode="numeric" defaultValue={row?.attended ?? ""} placeholder="Attended" aria-label={`Classes ${name} attended`} className="field field-box" />
+                    </div>
                     <div className="col-span-2 md:col-span-1">
                       {applied.has(usn) ? (
                         <>
@@ -84,20 +95,22 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
                           <p className="text-sm text-soft">Applied. Approve or hold under <Link href="/inbox" className="link">To approve</Link>.</p>
                         </>
                       ) : (
-                        <input name="hold" maxLength={500} defaultValue={row?.hold_reason ?? ""} placeholder="Hold the NOC? Write why" aria-label={`Reason to hold the NOC of ${name}`} className="field" />
+                        <input name="hold" maxLength={500} defaultValue={row?.hold_reason ?? ""} placeholder="Hold the NOC? Write why" aria-label={`Reason to hold the NOC of ${name}`} className="field field-box" />
                       )}
                     </div>
                   </li>
                 );
               })}
             </ul>
-            <p className="mt-3 text-sm text-soft">
+            <p className="mt-4 text-soft">
               A hold, such as “Assignment 2 not submitted”, is shown to the student straight away. Clear the box to lift it.
             </p>
-            <button className="btn mt-4">Save attendance</button>
+            <div className="save-bar">
+              <button className="btn">Save attendance</button>
+            </div>
           </ActionForm>
         )}
       </section>
-    </>
+    </Page>
   );
 }

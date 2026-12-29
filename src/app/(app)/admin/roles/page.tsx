@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { departmentField, managedDepartment, requireRole } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -22,16 +23,15 @@ export default async function RolesPage() {
   if (own) query = query.eq("department", own);
   const rows = unwrap(await query) ?? [];
   return (
-    <>
-      <div>
-        <h1>Staff</h1>
-        <p className="mt-1 text-soft">
-          {own
-            ? "Add everyone who teaches or mentors here. Then choose what each one does: class teacher and subjects under Sections, mentor under Students."
-            : "Teachers, mentors, the HOD, accounts and the exam section. Anyone not listed here is treated as a student."}
-        </p>
-      </div>
-      <section className="panel">
+    <Page
+      title="Staff"
+      lead={
+        own
+          ? "Add everyone who teaches or mentors here. Then choose what each one does: class teacher and subjects under Sections, mentor under Students."
+          : "Teachers, mentors, the HOD, accounts and the exam section. Anyone not listed here is treated as a student."
+      }
+    >
+      <section className="sheet">
         <h2>Add teachers</h2>
         <ActionForm action={importStaff} className="mt-4">
           <div className="max-w-40">
@@ -39,11 +39,11 @@ export default async function RolesPage() {
             <input id="staff-department" name="department" placeholder="AIML" className="field" {...departmentField(user)} />
           </div>
           <label htmlFor="rows" className="label mt-4">Name and email, one teacher per line, or copied from a spreadsheet</label>
-          <textarea id="rows" name="rows" rows={5} required spellCheck={false} placeholder="Prof. Rao, rao@hkbk.edu.in" className="field font-mono text-sm" />
+          <textarea id="rows" name="rows" rows={5} required spellCheck={false} placeholder="Prof. Rao, rao@hkbk.edu.in" className="field" />
           <button className="btn mt-4">Save teachers</button>
         </ActionForm>
       </section>
-      {!own && <section className="panel">
+      {!own && <section className="sheet">
         <h2>Give someone a role</h2>
         <ActionForm action={assignRole} className="mt-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -69,7 +69,7 @@ export default async function RolesPage() {
           <button className="btn mt-4">Save role</button>
         </ActionForm>
       </section>}
-      <section className="panel relative overflow-x-auto">
+      <section className="sheet">
         <table className="table">
           <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Added by</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
@@ -77,15 +77,15 @@ export default async function RolesPage() {
               <tr key={row.email}>
                 <td data-l="Name">
                   {row.name && <span className="block font-medium">{row.name}</span>}
-                  {row.email}
+                    <span className="block">{row.email}</span>
                 </td>
                 <td data-l="Role">{ROLE_LABEL[row.role]}</td>
                 <td data-l="Department">{row.department}</td>
                 <td data-l="Added by">{row.assigned_by}</td>
                 <td>
-                  {(!own || row.role === "staff") && <ActionForm action={removeRole} confirm={`Remove the role of ${row.email}? Requests waiting for them will stop there, and their subjects and mentees will need someone else.`}>
+                  {(!own || row.role === "staff") && <ActionForm action={removeRole} announce confirm={`Remove the role of ${row.email}? Requests waiting for them will stop there, and their subjects and mentees will need someone else.`}>
                     <input type="hidden" name="email" value={row.email} />
-                    <button className="link cursor-pointer">Remove</button>
+                    <button aria-label={`Remove the role of ${row.email}`} className="link -my-2.5 min-h-11 cursor-pointer">Remove</button>
                   </ActionForm>}
                 </td>
               </tr>
@@ -93,6 +93,6 @@ export default async function RolesPage() {
           </tbody>
         </table>
       </section>
-    </>
+    </Page>
   );
 }

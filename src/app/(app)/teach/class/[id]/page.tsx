@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
+import { AttendanceMeter } from "@/components/meter";
+import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { loadSections, sectionName, type StudentAttendance } from "@/lib/college";
@@ -19,6 +20,7 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
   const canCredit = user.role === "admin" || section.class_teacher_email === user.email;
   // An HOD sees every class in the department, but credit stays with the class teacher.
   if (!canCredit && !(user.role === "hod" && section.department === user.department)) notFound();
+  const Credit = canCredit ? "label" : "p";
   const service = createServiceClient();
   const [studentRows, settingsRow] = await Promise.all([
     service.from("student_attendance").select().eq("section_id", id).order("usn"),
@@ -28,41 +30,37 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
   const settings = unwrap(settingsRow);
 
   return (
-    <>
-      <div>
-        <Link href="/teach" className="link text-sm">Back to attendance</Link>
-        <h1 className="mt-2">{sectionName(section)}</h1>
-        <p className="mt-1 text-soft">
-          Final attendance is the average of all subjects, rounded up, plus credit points, as in the department&apos;s attendance statement.
-          A NOC needs {settings.attendance_threshold}%.
-        </p>
-      </div>
-      <section className="panel">
-        <ActionForm action={saveCredits} resetOnSuccess={false}>
+    <Page
+      title={sectionName(section)}
+      lead={`Final attendance is the average of all subjects, rounded up, plus credit points, as in the department's attendance statement. A NOC needs ${settings.attendance_threshold}%.`}
+      back={{ href: "/teach", label: "Back to attendance" }}
+    >
+      <section className="sheet">
+        <ActionForm action={saveCredits} announce resetOnSuccess={false}>
           <input type="hidden" name="id" value={id} />
-          <ul className="border-t border-ink">
+          <ul className="-mt-6">
             {students.map((student) => (
-              <li key={student.usn} className="grid gap-x-4 gap-y-2 border-b border-rule py-3 md:grid-cols-[1.3fr_1fr_1.5fr] md:items-center">
+              <li key={student.usn} className="grid gap-x-8 gap-y-3 border-b border-rule py-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)] md:items-center">
                 <div>
                   <p className="font-medium">{student.name}</p>
-                  <p className="font-mono text-sm text-soft">{showUsn(student.usn)}</p>
+                  <p className="text-[0.9375rem] text-soft">{showUsn(student.usn)}</p>
                 </div>
                 <div className="text-sm">
                   {student.final === null ? (
                     <p className="text-soft">No attendance yet</p>
                   ) : (
-                    <p>
-                      Average {student.average}%, final{" "}
-                      <strong className={student.final < settings.attendance_threshold ? "text-stop" : "text-pass"}>{student.final}%</strong>
-                    </p>
+                    <>
+                      <AttendanceMeter value={student.final} needed={settings.attendance_threshold} floor={settings.condonation_floor} />
+                      <p className="mt-1.5 text-soft">Average {student.average}% before credit</p>
+                    </>
                   )}
                   {student.missing.length > 0 && <p className="text-soft">Not entered: {student.missing.join(", ")}</p>}
                   {student.subjects.filter((s) => s.hold_reason).map((s) => (
                     <p key={s.code} className="text-stop">{s.name}: {s.hold_reason}</p>
                   ))}
                   <details>
-                    <summary className="link cursor-pointer">By subject</summary>
-                    <ul>
+                    <summary className="link inline-flex min-h-11 cursor-pointer list-none items-center">By subject</summary>
+                    <ul className="space-y-1 pb-1">
                       {student.subjects.map((s) => <li key={s.code}>{s.name}: {s.percent === null ? "not entered" : `${s.percent}%`}</li>)}
                     </ul>
                   </details>
@@ -71,18 +69,26 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
                   <input type="hidden" name="usn" value={student.usn} />
                   <input type="hidden" name="name" value={student.name} />
                   {(["medical", "sports", "events"] as const).map((kind) => (
-                    <label key={kind} className="text-xs text-soft capitalize">
+                    <Credit key={kind} className="text-sm text-soft capitalize">
                       {kind}
-                      <input name={kind} inputMode="decimal" readOnly={!canCredit} defaultValue={student[kind] || ""} aria-label={`${kind} credit for ${student.name}`} className="field mt-1 text-ink" />
-                    </label>
+                      {canCredit ? (
+                        <input name={kind} inputMode="decimal" defaultValue={student[kind] || ""} aria-label={`${kind} credit for ${student.name}`} className="field field-box mt-1" />
+                      ) : (
+                        <span className="block text-base font-medium text-ink">{student[kind] || "None"}</span>
+                      )}
+                    </Credit>
                   ))}
                 </div>
               </li>
             ))}
           </ul>
-          {students.length === 0 ? <p className="mt-3">This section has no students yet.</p> : canCredit && <button className="btn mt-4">Save credit</button>}
+          {students.length === 0 ? <p className="mt-3">This section has no students yet.</p> : canCredit && (
+            <div className="save-bar">
+              <button className="btn">Save credit</button>
+            </div>
+          )}
         </ActionForm>
       </section>
-    </>
+    </Page>
   );
 }

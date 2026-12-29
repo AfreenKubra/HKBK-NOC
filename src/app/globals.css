@@ -5,74 +5,252 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-plex-sans);
-  --font-mono: var(--font-plex-mono);
+  --font-sans: var(--font-hanken);
+  --font-serif: var(--font-caslon);
 }
 
 @theme {
-  --color-desk: #eceff0;
-  --color-sheet: #ffffff;
-  --color-ink: #17212b;
-  --color-soft: #55626e;
-  --color-rule: #cbd3d8;
-  /* Stamp-pad colours: the accent and the three decisions. */
-  --color-pad: #3a3f9f;
-  --color-pad-deep: #2c3080;
-  --color-pass: #1b6844;
-  --color-wait: #865300;
-  --color-stop: #a32626;
+  --color-paper: #ffffff;
+  /* The one tone behind nested forms and notes. */
+  --color-tint: #f5f5f3;
+  --color-ink: #1c1b1a;
+  --color-soft: #5e5c59;
+  --color-rule: #dad9d5;
+  --color-edge: #868480;
+  /* Bottle green belongs to approval: the sign-in page, a signed line and an approved NOC. */
+  --color-bottle: #10382c;
+  --color-bottle-pale: #c3d6cc;
+  --color-pass: #1d5c43;
+  --color-wait: #7a4b00;
+  --color-stop: #8f1d22;
+
+  --ease-slow: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   body {
-    background: var(--color-desk);
+    /* A row leaving a list slides past the edge. */
+    overflow-x: clip;
+    background: var(--color-paper);
     color: var(--color-ink);
   }
+  h1,
+  h2 {
+    @apply font-serif font-normal;
+    text-wrap: balance;
+  }
   h1 {
-    @apply text-2xl font-semibold tracking-tight text-balance;
+    @apply text-[clamp(2.75rem,7vw,4.75rem)] leading-[1.02] tracking-[-0.01em];
   }
   h2 {
-    @apply text-lg font-semibold;
+    @apply text-[1.75rem] leading-[1.15];
   }
   :focus-visible {
-    outline: 2px solid var(--color-pad);
-    outline-offset: 2px;
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  .on-colour :focus-visible {
+    outline-color: #fff;
+  }
+  .on-colour .on-paper :focus-visible {
+    outline-color: var(--color-ink);
   }
 }
 
 @layer components {
-  .panel {
-    @apply rounded-sm border border-rule bg-sheet p-5 sm:p-6;
+  .wrap {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-10;
   }
+
+  /* A part of a page: an ink line, its title at the side, the work beside it. */
+  .sheet {
+    @apply border-t border-ink pt-6;
+  }
+  .sheet > h2:has(+ *) {
+    @apply mb-5;
+  }
+  @media (width >= 80rem) {
+    .sheet:has(> h2) {
+      @apply grid grid-cols-[17rem_minmax(0,1fr)] gap-x-12;
+    }
+    .sheet:has(> h2) > * {
+      grid-column: 2;
+    }
+    .sheet:has(> h2) > h2 {
+      grid-column: 1;
+      grid-row: 1 / span 9;
+    }
+  }
+
+  .panel {
+    @apply bg-tint p-5 sm:p-7;
+  }
+
   .field {
-    @apply block w-full rounded-sm border border-[#8996a0] bg-white px-3 py-2 text-base sm:text-sm;
+    @apply block min-h-11 w-full rounded-none border-0 border-b border-ink bg-transparent px-0 py-2 text-base text-ink placeholder:text-edge;
+    transition: box-shadow 250ms var(--ease-slow);
+  }
+  .field:focus-visible {
+    outline: none;
+    box-shadow: inset 0 -2px 0 var(--color-ink);
+  }
+  textarea.field,
+  .field-box {
+    @apply border border-edge bg-white px-3;
+  }
+  textarea.field:focus-visible,
+  .field-box:focus-visible {
+    @apply border-ink;
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+  .field[readonly] {
+    @apply cursor-default border-rule;
+  }
+  .field[type="file"] {
+    @apply cursor-pointer file:mr-4 file:cursor-pointer file:border file:border-solid file:border-ink file:bg-white file:px-3 file:py-1.5 file:font-medium;
   }
   .label {
-    @apply mb-1 block text-sm font-medium;
+    @apply mb-1 block text-sm text-soft;
   }
+
+  /* The fill sweeps in from the left on hover. */
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center rounded-sm border border-transparent bg-pad px-4 py-2 text-sm font-medium text-white hover:bg-pad-deep disabled:cursor-default disabled:opacity-60;
+    --fill: var(--color-ink);
+    --sweep: var(--color-bottle);
+    @apply inline-flex min-h-12 cursor-pointer items-center justify-center border px-6 py-2 text-[0.9375rem] leading-tight font-medium tracking-[0.02em] text-white disabled:cursor-default disabled:opacity-50;
+    border-color: var(--fill);
+    background: linear-gradient(var(--sweep), var(--sweep)) 0 0 / 0% 100% no-repeat var(--fill);
+    transition:
+      background-size 450ms var(--ease-slow),
+      border-color 450ms var(--ease-slow),
+      color 200ms;
+  }
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) {
+      border-color: var(--sweep);
+      background-size: 100% 100%;
+    }
+  }
+  .btn:active:not(:disabled) {
+    opacity: 0.8;
   }
   .btn-quiet {
-    @apply border-[#8996a0] bg-white text-ink hover:bg-desk;
+    --fill: #fff;
+    --sweep: var(--color-ink);
+    @apply text-ink;
+    border-color: var(--color-ink);
   }
   .btn-stop {
-    @apply border-stop bg-white text-stop hover:bg-[#fbefef];
+    --fill: #fff;
+    --sweep: var(--color-stop);
+    @apply text-stop;
+    border-color: var(--color-stop);
   }
+  .btn-paper {
+    --fill: #fff;
+    --sweep: var(--color-bottle-pale);
+    @apply text-ink;
+  }
+  @media (hover: hover) {
+    .btn-quiet:hover:not(:disabled),
+    .btn-stop:hover:not(:disabled) {
+      @apply text-white;
+    }
+  }
+
   .link {
-    @apply font-medium text-pad underline underline-offset-2 hover:text-pad-deep;
+    @apply underline decoration-1 underline-offset-[5px] hover:decoration-2;
   }
+
+  /* On a phone each row becomes a small record, labelled from data-l. */
   .table {
-    @apply w-full text-left text-sm;
+    @apply w-full text-left text-[0.9375rem];
   }
   .table th {
-    @apply border-b border-ink py-2 pr-4 font-medium text-soft;
+    @apply border-b border-ink py-2 pr-6 text-sm font-normal text-soft;
   }
   .table td {
-    @apply border-b border-rule py-2.5 pr-4 align-top;
+    @apply border-b border-rule py-4 pr-6 align-top;
   }
-  /* A rubber stamp, slightly off square as they always are. */
-  .stamp {
-    @apply inline-block -rotate-2 rounded-[3px] border-2 px-2 py-0.5 font-mono text-xs font-semibold tracking-wide whitespace-nowrap uppercase;
+  @media (width < 48rem) {
+    .table thead {
+      @apply sr-only;
+    }
+    .table,
+    .table tbody,
+    .table tr {
+      @apply block;
+    }
+    .table tr {
+      @apply border-b border-rule py-4;
+    }
+    .table td {
+      @apply grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 border-0 py-1 pr-0 [overflow-wrap:anywhere];
+    }
+    .table td:empty {
+      @apply hidden;
+    }
+    .table td::before {
+      content: attr(data-l);
+      @apply text-soft;
+    }
+    .table td > * {
+      grid-column: 2;
+    }
+    .table td:not([data-l]) {
+      @apply block;
+    }
+    .table td:not([data-l])::before {
+      content: none;
+    }
+  }
+
+  /* Keeps Save in reach under a long list. The toast then sits above it. */
+  .save-bar {
+    @apply sticky bottom-0 mt-4 border-t border-ink bg-white py-3;
+  }
+  body:has(.save-bar) .toast {
+    @apply mb-20;
+  }
+
+  /* The double rule printed around a certificate. */
+  .certificate {
+    @apply border border-ink bg-white p-1.5 text-ink;
+  }
+  .certificate > div {
+    @apply border border-ink px-5 py-8 sm:px-10 sm:py-10;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* Movement is made with Motion, in src/components. Only the waiting dots and native details are here. */
+@media (prefers-reduced-motion: no-preference) {
+  .dots span {
+    animation: dot 1s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 140ms);
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size 350ms var(--ease-slow),
+      content-visibility 350ms allow-discrete;
+  }
+  @supports (interpolate-size: allow-keywords) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+@keyframes dot {
+  50% {
+    opacity: 0.25;
   }
 }

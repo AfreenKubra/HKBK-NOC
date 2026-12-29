@@ -3,17 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { runAction, unwrap, UserError, type ActionState } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { requireRole } from "@/lib/auth";
-import { sectionName } from "@/lib/college";
+import { managedDepartment, requireRole } from "@/lib/auth";
+import { loadSections, sectionName } from "@/lib/college";
 import { isSemester, parseStaff } from "@/lib/import";
 import { createServiceClient } from "@/lib/supabase/service";
 import { isCollegeEmail, normalizeEmail } from "@/lib/usn";
 
 export async function addSection(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireRole("admin");
+    const user = await requireRole("hod");
     const text = (name: string) => String(form.get(name) ?? "").trim().toUpperCase();
-    const section = { department: text("department"), semester: Number(text("semester")), name: text("name") };
+    const section = { department: managedDepartment(user) ?? text("department"), semester: Number(text("semester")), name: text("name") };
     if (!section.department || !section.name) throw new UserError("Fill in the department and section.");
     if (!isSemester(section.semester)) throw new UserError("Semester must be from 1 to 8.");
     const result = await createServiceClient().from("sections").insert(section);
@@ -27,8 +27,10 @@ export async function addSection(_: ActionState, form: FormData): Promise<Action
 
 export async function removeSection(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireRole("admin");
-    const result = await createServiceClient().from("sections").delete().eq("id", form.get("id")).select().single();
+    const user = await requireRole("hod");
+    const section = (await loadSections(managedDepartment(user))).find((s) => s.id === form.get("id"));
+    if (!section) throw new UserError("This section is not in your department.");
+    const result = await createServiceClient().from("sections").delete().eq("id", section.id).select().single();
     if (result.error?.code === "23503") throw new UserError("This section still has students. Move or remove them first.");
     await audit(user.email, "section removed", sectionName(unwrap(result)));
     revalidatePath("/admin", "layout");
@@ -94,11 +96,11 @@ export async function assignRole(_: ActionState, form: FormData): Promise<Action
 
 export async function importStaff(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireRole("admin");
+    const user = await requireRole("hod");
     const { rows, problems } = parseStaff(String(form.get("rows") ?? ""));
     if (problems.length > 0) throw new UserError("Nothing was saved. Fix these first:", problems);
     if (rows.length === 0) throw new UserError("Paste at least one person.");
-    const department = String(form.get("department") ?? "").trim().toUpperCase() || null;
+    const department = managedDepartment(user) ?? (String(form.get("department") ?? "").trim().toUpperCase() || null);
     unwrap(await createServiceClient().rpc("import_staff", { p_actor: user.email, p_department: department, p_rows: rows }));
     revalidatePath("/admin", "layout");
     return `${rows.length} saved.`;
@@ -107,10 +109,14 @@ export async function importStaff(_: ActionState, form: FormData): Promise<Actio
 
 export async function removeRole(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireRole("admin");
+    const user = await requireRole("hod");
     const email = String(form.get("email"));
-    if (email === user.email) throw new UserError("You cannot remove your own admin role.");
-    unwrap(await createServiceClient().from("staff_roles").delete().eq("email", email));
+    if (email === user.email) throw new UserError("You cannot remove your own role.");
+    let removal = createServiceClient().from("staff_roles").delete().eq("email", email);
+    // An HOD manages teachers only. Other roles are the admin's.
+    const department = managedDepartment(user);
+    if (department) removal = removal.eq("role", "staff").eq("department", department);
+    if (unwrap(await removal.select())?.length === 0) throw new UserError("Only the admin can remove this person.");
     await audit(user.email, "role removed", email);
     revalidatePath("/admin/roles");
     return "Removed.";

@@ -16,7 +16,11 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
   const user = await requireRole("staff", "hod");
   const { id } = await params;
   const section = (await loadSections()).find((s) => s.id === id);
-  if (!section || (user.role !== "admin" && section.class_teacher_email !== user.email)) notFound();
+  if (!section) notFound();
+  const canCredit = user.role === "admin" || section.class_teacher_email === user.email;
+  // An HOD sees every class in the department, but credit stays with the class teacher.
+  if (!canCredit && !(user.role === "hod" && section.department === user.department)) notFound();
+  const Credit = canCredit ? "label" : "p";
   const service = createServiceClient();
   const [studentRows, settingsRow] = await Promise.all([
     service.from("student_attendance").select().eq("section_id", id).order("usn"),
@@ -28,7 +32,7 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
   return (
     <Page
       title={sectionName(section)}
-      lead={`Final attendance is the average of all subjects, rounded up, plus the points you add here, as in the department's attendance statement. A NOC needs ${settings.attendance_threshold}%.`}
+      lead={`Final attendance is the average of all subjects, rounded up, plus credit points, as in the department's attendance statement. A NOC needs ${settings.attendance_threshold}%.`}
       back={{ href: "/teach", label: "Back to attendance" }}
     >
       <section>
@@ -54,21 +58,31 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
                   {student.subjects.filter((s) => s.hold_reason).map((s) => (
                     <p key={s.code} className="text-stop">{s.name}: {s.hold_reason}</p>
                   ))}
+                  <details>
+                    <summary className="link inline-flex min-h-11 cursor-pointer list-none items-center">By subject</summary>
+                    <ul className="space-y-1 pb-1">
+                      {student.subjects.map((s) => <li key={s.code}>{s.name}: {s.percent === null ? "not entered" : `${s.percent}%`}</li>)}
+                    </ul>
+                  </details>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <input type="hidden" name="usn" value={student.usn} />
                   <input type="hidden" name="name" value={student.name} />
                   {(["medical", "sports", "events"] as const).map((kind) => (
-                    <label key={kind} className="text-sm text-soft capitalize">
+                    <Credit key={kind} className="text-sm text-soft capitalize">
                       {kind}
-                      <input name={kind} inputMode="decimal" defaultValue={student[kind] || ""} aria-label={`${kind} credit for ${student.name}`} className="field mt-1 text-ink" />
-                    </label>
+                      {canCredit ? (
+                        <input name={kind} inputMode="decimal" defaultValue={student[kind] || ""} aria-label={`${kind} credit for ${student.name}`} className="field mt-1 text-ink" />
+                      ) : (
+                        <span className="block text-base font-medium text-ink">{student[kind] || "None"}</span>
+                      )}
+                    </Credit>
                   ))}
                 </div>
               </li>
             ))}
           </ul>
-          {students.length === 0 ? <p className="mt-3">This section has no students yet.</p> : (
+          {students.length === 0 ? <p className="mt-3">This section has no students yet.</p> : canCredit && (
             <div className="save-bar">
               <button className="btn">Save credit</button>
             </div>

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { formatDate } from "@/lib/format";
 import { STAGE_LABEL, type Approval, type NocRequest } from "@/lib/types";
-import { currentStage, decidedBy } from "@/lib/workflow";
+import { currentStage, decidedBy, isCondonation } from "@/lib/workflow";
 import { AttendanceMeter } from "./meter";
 import { Stamp } from "./stamp";
 
@@ -10,6 +10,12 @@ export function Slip({ request, approvals, qr }: { request: NocRequest | null; a
   const stage = request && ["ineligible", "rejected"].includes(request.status) ? null : currentStage(approvals);
   // Nobody has a condonation request until its document is there.
   const waiting = request?.status !== "condonation_pending" || request.condonation_doc_path ? stage : null;
+  // Either the class teacher or the HOD settles condonation, so until one acts they share a line.
+  const condonation = approvals.filter((a) => isCondonation(a.stage));
+  const shared = condonation.length === 2 && condonation.every((a) => a.decision === "pending") ? condonation[0] : null;
+  // Once one of them has answered, the line of the other, who is no longer needed, is left out.
+  const spare = condonation.length === 2 ? condonation.filter((a) => a.decision === "pending" && a !== shared) : [];
+  const lines = approvals.filter((a) => !spare.includes(a));
   const signed = approvals.filter((a) => a.decision === "approved").length;
   return (
     <section aria-label="Your certificate" className="slip on-paper p-5 sm:p-8">
@@ -53,16 +59,22 @@ export function Slip({ request, approvals, qr }: { request: NocRequest | null; a
             Signatures
             {approvals.length > 0 && (
               <span className="text-sm font-medium text-soft">
-                {signed} of {approvals.length}
+                {signed} of {lines.length}
               </span>
             )}
           </p>
           <ul>
-            {approvals.map((approval, index) => (
+            {lines.map((approval, index) => (
               <Line
                 key={approval.id}
-                title={approval.stage === "subject" ? `${approval.subject_code} ${approval.subject_name}` : STAGE_LABEL[approval.stage]}
-                who={decidedBy(approval)}
+                title={
+                  approval === shared
+                    ? "Condonation, class teacher or HOD"
+                    : approval.stage === "subject"
+                      ? `${approval.subject_code} ${approval.subject_name}`
+                      : STAGE_LABEL[approval.stage]
+                }
+                who={approval === shared ? "Either one can approve" : decidedBy(approval)}
               >
                 <Stamp approval={approval} current={approval.stage === waiting} index={index} />
               </Line>

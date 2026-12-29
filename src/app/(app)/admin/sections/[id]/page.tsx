@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { Page } from "@/components/page";
 import { StaffSelect } from "@/components/staff-select";
 import { unwrap } from "@/lib/action";
-import { requireRole } from "@/lib/auth";
+import { managedDepartment, requireRole } from "@/lib/auth";
 import { loadApprovers, loadSections } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
 import { saveTeachers } from "./actions";
@@ -13,9 +13,9 @@ import { saveTeachers } from "./actions";
 export const metadata: Metadata = { title: "Teachers of a section" };
 
 export default async function SectionPage({ params }: PageProps<"/admin/sections/[id]">) {
-  await requireRole("admin");
+  const user = await requireRole("hod");
   const { id } = await params;
-  const section = (await loadSections()).find((s) => s.id === id);
+  const section = (await loadSections(managedDepartment(user))).find((s) => s.id === id);
   if (!section) notFound();
   const service = createServiceClient();
   const [staff, subjectRows, allotmentRows] = await Promise.all([

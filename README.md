@@ -9,7 +9,7 @@ Next.js 16 on Vercel, Supabase (Postgres, sign-in, files), Gemini for the studen
 
 1. **Apply**: the app checks fees and the attendance the teachers entered. Unpaid fees, or attendance below the condonation
    minimum, make the request *ineligible*. The student can check again while the window is open.
-2. **Condonation**, only below 75%: the student uploads a document, then the class teacher and the HOD decide.
+2. **Condonation**, only below 75%: the student uploads a document, then either the class teacher or the HOD approves.
 3. **Subject teachers** (in any order), **class teacher**, **mentor**, **HOD**.
 4. The student downloads the NOC. The exam section scans it and records the hall ticket.
 
@@ -64,6 +64,8 @@ hand. Publishing needs a home page and a privacy policy on the Branding page: us
 ### 3. The college's data
 
 Everything is kept in the app. An admin sets up a semester in this order, and the lists can be pasted from a spreadsheet:
+
+The admin does this for any department, and an HOD for their own.
 
 1. **Staff**: name and email of each teacher. The HOD, accounts and exam section get their role on the same page.
 2. **Students**: USN, name, email, semester, section and mentor email, for all four years. New sections are created.

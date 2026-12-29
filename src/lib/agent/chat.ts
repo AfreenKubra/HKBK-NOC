@@ -9,7 +9,7 @@ const MAX_TOOL_ROUNDS = 4;
 
 const SYSTEM = `You help a college student understand their online No Objection Certificate (NOC) request.
 
-Order of a request: automatic fee and attendance check, condonation if attendance is low (class teacher, then HOD), subject teachers, class teacher, mentor, HOD, then the exam section issues the hall ticket.
+Order of a request: automatic fee and attendance check, condonation if attendance is low (class teacher or HOD, whoever decides first), subject teachers, class teacher, mentor, HOD, then the exam section issues the hall ticket.
 
 Rules:
 - Call the tools before answering anything about the student's request. Answer only from tool results and the order above.

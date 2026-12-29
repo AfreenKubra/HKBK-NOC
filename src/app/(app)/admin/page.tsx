@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
-import { requireRole } from "@/lib/auth";
+import { departmentField, managedDepartment, requireRole } from "@/lib/auth";
 import { loadSections } from "@/lib/college";
 import { plural } from "@/lib/format";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -12,10 +12,10 @@ import { addSection, removeSection, saveSettings } from "./actions";
 export const metadata: Metadata = { title: "Sections" };
 
 export default async function AdminPage() {
-  await requireRole("admin");
+  const user = await requireRole("hod");
   const service = createServiceClient();
   const [sections, progressRows, settingsRow] = await Promise.all([
-    loadSections(),
+    loadSections(managedDepartment(user)),
     service.from("section_progress").select(),
     service.from("settings").select().single(),
   ]);
@@ -23,7 +23,7 @@ export default async function AdminPage() {
   const settings = unwrap(settingsRow);
 
   return (
-    <Page title="Sections and rules">
+    <Page title={user.role === "admin" ? "Sections and rules" : `${user.department} sections`}>
       <section className="panel">
         <h2>Setting up a semester</h2>
         <ol className="mt-3 max-w-3xl list-decimal space-y-1.5 pl-5">
@@ -76,7 +76,7 @@ export default async function AdminPage() {
           <p className="text-soft">Only needed before moving students into a semester that has no sections yet.</p>
           <ActionForm action={addSection} className="mt-3 max-w-3xl">
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field name="department" label="Department" placeholder="AIML" />
+              <Field name="department" label="Department" placeholder="AIML" {...departmentField(user)} />
               <Field name="semester" label="Semester" type="number" min={1} max={8} />
               <Field name="name" label="Section" placeholder="A" />
             </div>
@@ -85,7 +85,7 @@ export default async function AdminPage() {
         </details>
       </section>
 
-      <section className="panel">
+      {user.role === "admin" && <section className="panel">
         <h2>Attendance rules</h2>
         <ActionForm action={saveSettings} resetOnSuccess={false} className="mt-4">
           <div className="grid max-w-lg gap-4 sm:grid-cols-2">
@@ -94,7 +94,7 @@ export default async function AdminPage() {
           </div>
           <button className="btn mt-4">Save rules</button>
         </ActionForm>
-      </section>
+      </section>}
     </Page>
   );
 }

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
-import { requireRole } from "@/lib/auth";
+import { managedDepartment, requireRole } from "@/lib/auth";
 import { loadSections, sectionName } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
 import { addDetails } from "./actions";
@@ -11,9 +11,9 @@ import { addDetails } from "./actions";
 export const metadata: Metadata = { title: "Add missing details" };
 
 export default async function DetailsPage({ params }: PageProps<"/admin/sections/[id]/details">) {
-  await requireRole("admin");
+  const user = await requireRole("hod");
   const { id } = await params;
-  const section = (await loadSections()).find((s) => s.id === id);
+  const section = (await loadSections(managedDepartment(user))).find((s) => s.id === id);
   if (!section) notFound();
   const service = createServiceClient();
   const [studentRows, allotmentRows] = await Promise.all([

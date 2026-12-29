@@ -1,4 +1,4 @@
-import { currentStage, nextSteps, STAGE_ROLE } from "../workflow";
+import { currentStage, isCondonation, nextSteps, STAGE_ROLE } from "../workflow";
 import { STATUS_LABEL, type Approval, type ExamWindow, type NocRequest } from "../types";
 import { redact } from "./redact";
 
@@ -20,7 +20,7 @@ export function createTools({ request, approvals, window, names }: StudentContex
       return {
         applied: true,
         status: STATUS_LABEL[request.status],
-        waiting_on: open && stage ? STAGE_ROLE[stage] : null,
+        waiting_on: open && stage ? (isCondonation(stage) ? "class teacher or HOD" : STAGE_ROLE[stage]) : null,
         subjects_waiting:
           stage === "subject" ? approvals.filter((a) => a.stage === "subject" && a.decision === "pending").map((a) => a.subject_code) : [],
         reasons: approvals

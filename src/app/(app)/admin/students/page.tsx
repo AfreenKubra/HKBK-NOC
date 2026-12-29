@@ -4,7 +4,7 @@ import { Page } from "@/components/page";
 import { StaffSelect } from "@/components/staff-select";
 import { SelectAll } from "@/components/select-all";
 import { unwrap } from "@/lib/action";
-import { requireRole } from "@/lib/auth";
+import { departmentField, managedDepartment, requireRole } from "@/lib/auth";
 import { loadApprovers, loadSections, sectionName } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
 import { showUsn } from "@/lib/usn";
@@ -15,18 +15,20 @@ export const metadata: Metadata = { title: "Students" };
 const PAGE_SIZE = 100;
 
 export default async function StudentsPage({ searchParams }: PageProps<"/admin/students">) {
-  await requireRole("admin");
+  const user = await requireRole("hod");
+  const own = managedDepartment(user);
   const params = await searchParams;
   const text = (key: string) => (typeof params[key] === "string" ? params[key] : "");
   // PostgREST reads commas, dots and brackets in a filter as syntax.
   const search = text("q").replace(/[^\p{L}\p{N} ]/gu, "").trim();
   const page = Math.max(1, Number.parseInt(text("page")) || 1);
-  const [sections, staff] = await Promise.all([loadSections(), loadApprovers()]);
+  const [sections, staff] = await Promise.all([loadSections(own), loadApprovers()]);
   const section = sections.find((s) => s.id === text("section"));
 
   let query = createServiceClient()
     .from("students")
-    .select("usn, name, email, mentor_email, section_id", { count: "exact" });
+    .select("usn, name, email, mentor_email, section_id, sections!students_section_id_fkey!inner(department)", { count: "exact" });
+  if (own) query = query.eq("sections.department", own);
   if (section) query = query.eq("section_id", section.id);
   if (search) query = query.or(`usn.ilike.%${search}%,name.ilike.%${search}%`);
   const result = await query.order("usn").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
@@ -52,7 +54,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
         <ActionForm action={importStudents} className="mt-4">
           <div className="max-w-40">
             <label htmlFor="department" className="label">Department</label>
-            <input id="department" name="department" defaultValue={sections[0]?.department} placeholder="AIML" required className="field" />
+            <input id="department" name="department" defaultValue={sections[0]?.department} placeholder="AIML" required className="field" {...departmentField(user)} />
           </div>
           <label htmlFor="rows" className="label mt-4">Students</label>
           <textarea

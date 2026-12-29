@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/auth";
 import type { AttendanceRow } from "@/lib/attendance";
 import type { Allotment } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
+import { showUsn } from "@/lib/usn";
 import { isUuid } from "@/lib/uuid";
 import { saveAttendance } from "../actions";
 
@@ -63,7 +64,7 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
                   <li key={usn} className="grid grid-cols-2 items-center gap-x-3 gap-y-2 border-b border-rule py-3 md:grid-cols-[1fr_5.5rem_5.5rem_1.4fr]">
                     <div className="col-span-2 md:col-span-1">
                       <p className="font-medium">{name}</p>
-                      <p className="font-mono text-sm text-soft">{usn}</p>
+                      <p className="font-mono text-sm text-soft">{showUsn(usn)}</p>
                       {subject.elective && (
                         <label className="mt-1 flex items-center gap-2 text-sm">
                           <input type="checkbox" name="not_taking" value={usn} defaultChecked={row?.enrolled === false} className="size-4 accent-pad" />

@@ -20,10 +20,10 @@ export default async function SectionPage({ params }: PageProps<"/admin/sections
   const [staff, subjectRows, allotmentRows] = await Promise.all([
     loadApprovers(),
     service.from("subjects").select("id, code, name").eq("department", section.department).eq("semester", section.semester).order("code"),
-    service.from("allotments").select("subject_id, faculty_email").eq("section_id", id),
+    service.from("allotments").select("subject_id, faculty_email, sheet_faculty").eq("section_id", id),
   ]);
   const subjects = unwrap(subjectRows) ?? [];
-  const teacherOf = new Map((unwrap(allotmentRows) ?? []).map((a) => [a.subject_id, a.faculty_email]));
+  const allotted = new Map((unwrap(allotmentRows) ?? []).map((a) => [a.subject_id, a]));
 
   return (
     <>
@@ -45,16 +45,20 @@ export default async function SectionPage({ params }: PageProps<"/admin/sections
             </p>
           )}
           <ul>
-            {subjects.map((subject) => (
-              <li key={subject.id} className="grid gap-x-6 gap-y-2 border-b border-rule py-3 sm:grid-cols-2 sm:items-center">
-                <label htmlFor={subject.id}>
-                  <span className="font-medium">{subject.name}</span>
-                  <span className="block font-mono text-sm text-soft">{subject.code}</span>
-                </label>
-                <input type="hidden" name="subject" value={subject.id} />
-                <StaffSelect id={subject.id} name="teacher" staff={staff} empty="Not chosen" defaultValue={teacherOf.get(subject.id) ?? ""} />
-              </li>
-            ))}
+            {subjects.map((subject) => {
+              const { faculty_email, sheet_faculty } = allotted.get(subject.id) ?? {};
+              const empty = sheet_faculty ? `Not chosen (${sheet_faculty} in the attendance sheet)` : "Not chosen";
+              return (
+                <li key={subject.id} className="grid gap-x-6 gap-y-2 border-b border-rule py-3 sm:grid-cols-2 sm:items-center">
+                  <label htmlFor={subject.id}>
+                    <span className="font-medium">{subject.name}</span>
+                    <span className="block font-mono text-sm text-soft">{subject.code}</span>
+                  </label>
+                  <input type="hidden" name="subject" value={subject.id} />
+                  <StaffSelect id={subject.id} name="teacher" staff={staff} empty={empty} defaultValue={faculty_email ?? ""} />
+                </li>
+              );
+            })}
           </ul>
           <button className="btn mt-4">Save teachers</button>
         </ActionForm>

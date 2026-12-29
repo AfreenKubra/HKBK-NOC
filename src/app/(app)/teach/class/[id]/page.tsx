@@ -6,6 +6,7 @@ import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { loadSections, sectionName, type StudentAttendance } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
+import { showUsn } from "@/lib/usn";
 import { saveCredits } from "../../actions";
 
 export const metadata: Metadata = { title: "Class totals" };
@@ -29,7 +30,7 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
         <Link href="/teach" className="link text-sm">Back to attendance</Link>
         <h1 className="mt-2">{sectionName(section)}</h1>
         <p className="mt-1 text-soft">
-          Final attendance is the average of all subjects plus the points you add here, as in the department&apos;s attendance statement.
+          Final attendance is the average of all subjects, rounded up, plus the points you add here, as in the department&apos;s attendance statement.
           A NOC needs {settings.attendance_threshold}%.
         </p>
       </div>
@@ -41,7 +42,7 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
               <li key={student.usn} className="grid gap-x-4 gap-y-2 border-b border-rule py-3 md:grid-cols-[1.3fr_1fr_1.5fr] md:items-center">
                 <div>
                   <p className="font-medium">{student.name}</p>
-                  <p className="font-mono text-sm text-soft">{student.usn}</p>
+                  <p className="font-mono text-sm text-soft">{showUsn(student.usn)}</p>
                 </div>
                 <div className="text-sm">
                   {student.final === null ? (

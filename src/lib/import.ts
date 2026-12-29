@@ -96,3 +96,24 @@ export function parseSubjects(pasted: string): Parsed<SubjectRow> {
 export function isSemester(value: number): boolean {
   return Number.isInteger(value) && value >= 1 && value <= 8;
 }
+
+/** The "Add missing details" form. Rows left empty are skipped, half-filled ones are not. */
+export function readDetails(form: FormData) {
+  const column = (name: string) => form.getAll(name).map((value) => String(value).trim());
+  const problems: string[] = [];
+  const emails = column("faculty_email").map(normalizeEmail);
+  const faculty = column("faculty").map((name, i) => ({ name, email: emails[i] })).filter((row) => row.email);
+  for (const { name, email } of faculty) {
+    if (!isCollegeEmail(email)) problems.push(`${name}: "${email}" is not an @hkbk.edu.in email.`);
+  }
+  const [names, usns, studentEmails] = ["student", "usn", "email"].map(column);
+  const filled = column("key")
+    .map((key, i) => ({ key, name: names[i], usn: normalizeUsn(usns[i]), email: normalizeEmail(studentEmails[i]) }))
+    .filter((row) => row.usn || row.email);
+  for (const { name, usn, email } of filled) {
+    if (!isUsn(usn)) problems.push(usn ? `${name}: "${usn}" is not a valid USN.` : `${name}: add the USN too.`);
+    if (!isCollegeEmail(email)) problems.push(email ? `${name}: "${email}" is not an @hkbk.edu.in email.` : `${name}: add the email too.`);
+  }
+  problems.push(...repeated(filled.map((r) => r.usn).filter(Boolean), "USN"), ...repeated(filled.map((r) => r.email).filter(Boolean), "Email"));
+  return { faculty, students: filled.map(({ key, usn, email }) => ({ key, usn, email })), problems };
+}

@@ -8,6 +8,7 @@ import { requireRole } from "@/lib/auth";
 import type { AttendanceRow } from "@/lib/attendance";
 import type { Allotment } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
+import { showUsn } from "@/lib/usn";
 import { isUuid } from "@/lib/uuid";
 import { saveAttendance } from "../actions";
 
@@ -68,7 +69,7 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
                   <li key={usn} className={`grid grid-cols-2 items-center gap-x-3 gap-y-2 border-b border-rule py-4 md:py-3 ${COLUMNS}`}>
                     <div className="col-span-2 md:col-span-1">
                       <p className="font-semibold">{name}</p>
-                      <p className="font-mono text-[0.9375rem] text-soft">{usn}</p>
+                      <p className="font-mono text-[0.9375rem] text-soft">{showUsn(usn)}</p>
                       {subject.elective && (
                         <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
                           <input type="checkbox" name="not_taking" value={usn} defaultChecked={row?.enrolled === false} className="size-5 cursor-pointer accent-pad" />
@@ -104,7 +105,7 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
             <p className="mt-4 text-soft">
               A hold, such as “Assignment 2 not submitted”, is shown to the student straight away. Clear the box to lift it.
             </p>
-            <div className="sticky bottom-0 mt-4 border-t border-rule bg-white py-3">
+            <div className="save-bar">
               <button className="btn">Save attendance</button>
             </div>
           </ActionForm>

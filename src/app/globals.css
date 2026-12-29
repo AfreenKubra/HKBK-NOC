@@ -146,6 +146,14 @@
     }
   }
 
+  /* Keeps Save in reach under a long list. The toast then sits above it. */
+  .save-bar {
+    @apply sticky bottom-0 mt-4 border-t border-rule bg-white py-3;
+  }
+  body:has(.save-bar) .toast {
+    @apply mb-20;
+  }
+
   /* The certificate: a white top copy with the pink copy showing behind it. */
   .slip {
     @apply rounded-[4px] bg-white text-ink;

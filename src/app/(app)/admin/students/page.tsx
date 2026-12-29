@@ -7,6 +7,7 @@ import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { loadApprovers, loadSections, sectionName } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
+import { showUsn } from "@/lib/usn";
 import { changeStudents, importStudents } from "./actions";
 
 export const metadata: Metadata = { title: "Students" };
@@ -103,10 +104,10 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
                       </td>
                       <td data-l="Student">
                         <span className="font-semibold">{row.name}</span>
-                        <span className="block font-mono text-[0.9375rem] text-soft">{row.usn}</span>
+                        <span className="block font-mono text-[0.9375rem] text-soft">{showUsn(row.usn)}</span>
                       </td>
                       <td data-l="Section">{sectionOf.get(row.section_id)}</td>
-                      <td data-l="Email">{row.email}</td>
+                      <td data-l="Email">{row.email ?? <span className="text-stop">Not added</span>}</td>
                       <td data-l="Mentor">{row.mentor_email ? nameOf.get(row.mentor_email) ?? row.mentor_email : <span className="text-stop">Not set</span>}</td>
                     </tr>
                   ))}

@@ -7,6 +7,7 @@ import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { loadSections, sectionName, type StudentAttendance } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
+import { showUsn } from "@/lib/usn";
 import { saveCredits } from "../../actions";
 
 export const metadata: Metadata = { title: "Class totals" };
@@ -27,7 +28,7 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
   return (
     <Page
       title={sectionName(section)}
-      lead={`Final attendance is the average of all subjects plus the points you add here, as in the department's attendance statement. A NOC needs ${settings.attendance_threshold}%.`}
+      lead={`Final attendance is the average of all subjects, rounded up, plus the points you add here, as in the department's attendance statement. A NOC needs ${settings.attendance_threshold}%.`}
       back={{ href: "/teach", label: "Back to attendance" }}
     >
       <section>
@@ -38,7 +39,7 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
               <li key={student.usn} className="grid gap-x-8 gap-y-3 border-b border-rule py-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)] md:items-center">
                 <div>
                   <p className="font-semibold">{student.name}</p>
-                  <p className="font-mono text-[0.9375rem] text-soft">{student.usn}</p>
+                  <p className="font-mono text-[0.9375rem] text-soft">{showUsn(student.usn)}</p>
                 </div>
                 <div className="text-sm">
                   {student.final === null ? (
@@ -68,7 +69,7 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
             ))}
           </ul>
           {students.length === 0 ? <p className="mt-3">This section has no students yet.</p> : (
-            <div className="sticky bottom-0 mt-4 border-t border-rule bg-white py-3">
+            <div className="save-bar">
               <button className="btn">Save credit</button>
             </div>
           )}

@@ -50,8 +50,11 @@ export interface Allotment {
 
 export const sectionName = (s: Pick<Section, "department" | "semester" | "name">) => `${s.department} ${s.semester}${s.name}`;
 
-export async function loadSections(): Promise<Section[]> {
-  return unwrap(await createServiceClient().from("sections").select().order("department").order("semester").order("name")) ?? [];
+/** Every section, or one department's. */
+export async function loadSections(department: string | null = null): Promise<Section[]> {
+  let query = createServiceClient().from("sections").select().order("department").order("semester").order("name");
+  if (department) query = query.eq("department", department);
+  return unwrap(await query) ?? [];
 }
 
 /** Everyone who may approve a NOC, for choosing teachers and mentors. */

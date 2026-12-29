@@ -4,7 +4,7 @@ import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createUserClient } from "@/lib/supabase/server";
 import { STATUS_LABEL, type Approval, type NocRequest, type RequestStatus } from "@/lib/types";
-import { currentStage, decidedBy } from "@/lib/workflow";
+import { currentStage, decidedBy, isCondonation } from "@/lib/workflow";
 
 export const metadata: Metadata = { title: "Department" };
 
@@ -100,6 +100,6 @@ function WaitingFor({ row }: { row: Row }) {
   if (row.status === "ineligible" || (row.status === "condonation_pending" && !row.condonation_doc_path)) return "Student";
   const stage = currentStage(row.approvals);
   return row.approvals
-    .filter((a) => a.stage === stage && a.decision === "pending")
+    .filter((a) => (a.stage === stage || (stage && isCondonation(stage) && isCondonation(a.stage))) && a.decision === "pending")
     .map((a) => <span key={a.id} className="block">{a.approver_name || a.approver_email}</span>);
 }

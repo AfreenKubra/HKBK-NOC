@@ -12,7 +12,7 @@ const applied = async (attendance = 80) => {
   const id = (await must(dept.apply(student.id))) as string;
   return { student, id };
 };
-const ok = async (result: Promise<{ error: { message: string } | null }>) => expect((await result).error).toBeNull();
+const ok = async (result: PromiseLike<{ error: { message: string } | null }>) => expect((await result).error).toBeNull();
 const approveSubjects = async (id: string) => {
   await ok(decide(id, "subject", dept.emails.rao, "approved", undefined, "AI501"));
   await ok(decide(id, "subject", dept.emails.sen, "approved", undefined, "AI502"));
@@ -186,21 +186,44 @@ describe("eligibility", () => {
 });
 
 describe("condonation", () => {
-  it("needs a document, then the class teacher, then the HOD, before the normal chain", async () => {
+  const waiting = async () => {
     const { student, id } = await applied(70);
-    expect((await decide(id, "condonation_class", dept.emails.klass, "approved")).error?.message).toContain("not uploaded");
     const upload = () => server.rpc("submit_condonation", { p_request: id, p_student: student.id, p_doc_path: "x/y.pdf" });
+    return { student, id, upload };
+  };
+  it("needs a document first, whoever decides", async () => {
+    const { student, id, upload } = await waiting();
+    expect((await decide(id, "condonation_class", dept.emails.klass, "approved")).error?.message).toContain("not uploaded");
+    expect((await decide(id, "condonation_hod", dept.emails.hod, "approved")).error?.message).toContain("not uploaded");
     expect((await upload()).error).toBeNull();
     expect((await upload()).error).not.toBeNull();
     expect((await dept.apply(student.id)).error?.message).toContain("already applied");
-    expect((await decide(id, "condonation_hod", dept.emails.hod, "approved")).error?.message).toContain("earlier stage");
-    await ok(decide(id, "condonation_class", dept.emails.klass, "approved"));
-    expect(await status(id)).toBe("condonation_pending");
     expect((await decide(id, "subject", dept.emails.rao, "approved", undefined, "AI501")).error?.message).toContain("earlier stage");
-    await ok(decide(id, "condonation_hod", dept.emails.hod, "approved"));
+  });
+  it.each([["condonation_class", "klass"], ["condonation_hod", "hod"]] as const)("is settled by %s alone", async (stage, who) => {
+    const { id, upload } = await waiting();
+    await ok(upload());
+    await ok(decide(id, stage, dept.emails[who], "approved"));
     expect(await status(id)).toBe("pending_subject");
+    const { data } = await server.from("approvals").select("stage").eq("request_id", id).in("stage", ["condonation_class", "condonation_hod"]);
+    expect(data).toEqual([{ stage }]);
     await approveAll(id);
     expect(await status(id)).toBe("approved");
+  });
+  it("can be held by the HOD and still approved by the class teacher", async () => {
+    const { id, upload } = await waiting();
+    await ok(upload());
+    await ok(decide(id, "condonation_hod", dept.emails.hod, "hold", "Bring the event letter"));
+    expect(await status(id)).toBe("on_hold");
+    await ok(decide(id, "condonation_class", dept.emails.klass, "approved"));
+    expect(await status(id)).toBe("pending_subject");
+  });
+  it("is closed when either one rejects", async () => {
+    const { id, upload } = await waiting();
+    await ok(upload());
+    await ok(decide(id, "condonation_hod", dept.emails.hod, "rejected", "No reason given"));
+    expect(await status(id)).toBe("rejected");
+    expect((await decide(id, "condonation_class", dept.emails.klass, "approved")).error?.message).toContain("closed");
   });
 });
 

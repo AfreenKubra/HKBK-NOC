@@ -1,18 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { runAction, unwrap, type ActionState } from "@/lib/action";
+import { runAction, unwrap, UserError, type ActionState } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { requireRole } from "@/lib/auth";
-import { sectionName } from "@/lib/college";
+import { managedDepartment, requireRole } from "@/lib/auth";
+import { loadSections, sectionName } from "@/lib/college";
 import { createServiceClient } from "@/lib/supabase/service";
 
 /** Saves the section's class teacher and who teaches each of its subjects. */
 export async function saveTeachers(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireRole("admin");
+    const user = await requireRole("hod");
     const service = createServiceClient();
     const chosen = (value: FormDataEntryValue | undefined) => String(value ?? "") || null;
+    const own = (await loadSections(managedDepartment(user))).some((s) => s.id === form.get("id"));
+    if (!own) throw new UserError("This section is not in your department.");
     const section = unwrap(
       await service
         .from("sections")

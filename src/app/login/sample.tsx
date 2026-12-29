@@ -1,46 +1,58 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { Stamper } from "@/components/mark";
+import { useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
+import { useEffect, useState } from "react";
+import { EASE, Line } from "@/components/motion";
+import { Rosette } from "@/components/rosette";
 
-const LINES = ["Machine Learning", "Speech Processing", "Class teacher", "Mentor", "HOD"];
+const SIGNERS = ["Subject teachers", "Class teacher", "Mentor", "HOD", "Hall ticket"];
+const PACE_MS = 1150;
 
-/** A made-up certificate that gets signed line by line. It ends on, and without motion starts as, the finished one. */
-export function Sample({ qr }: { qr: ReactNode }) {
+/** Shows what the app does: each signature engraves one more band of the rosette. It runs once and stays finished. */
+export function Sample() {
+  const still = useReducedMotion();
   const [run, setRun] = useState(0);
+  const [step, setStep] = useState(0);
+  const signed = still ? SIGNERS.length : step;
+
+  useEffect(() => {
+    if (signed >= SIGNERS.length) return;
+    const timer = setTimeout(() => setStep(signed + 1), signed === 0 ? 600 : PACE_MS);
+    return () => clearTimeout(timer);
+  }, [signed]);
+
   return (
-    <div>
-      <div key={run} className="sample slip on-paper overflow-clip p-5 [overflow-clip-margin:12px] sm:p-8" style={{ "--row": "3.5rem" } as CSSProperties}>
-        <div className="flex items-start justify-between gap-5">
-          <div>
-            <p className="text-sm text-soft">HKBK College of Engineering</p>
-            <p className="mt-1 text-2xl leading-tight font-bold [font-stretch:112%] sm:text-3xl">No Objection Certificate</p>
-            <p className="mt-2 text-soft">for issue of the examination hall ticket</p>
-          </div>
-          <div className="w-24 shrink-0 sm:w-32">{qr}</div>
-        </div>
-        <div className="relative mt-6 border-t-2 border-ink">
-          <ul>
-            {LINES.map((line, i) => (
-              <li key={line} className="flex h-(--row) items-center justify-between gap-4 border-b border-rule font-medium">
-                {line}
-                <span className="stamp mr-2 border-pass text-pass" style={{ "--i": i } as CSSProperties}>
-                  Approved
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div aria-hidden="true" className="stamper absolute -top-14 right-0 w-28">
-            <Stamper />
-          </div>
-        </div>
-      </div>
-      <p className="mt-6 flex flex-wrap items-center gap-x-4 text-sm text-pad-pale">
-        A sample, not a real certificate.
-        <button type="button" onClick={() => setRun(run + 1)} className="link min-h-11 cursor-pointer motion-reduce:hidden">
-          Play again
-        </button>
-      </p>
+    <div className="flex w-full max-w-xl flex-col items-center">
+      <Rosette key={run} bands={SIGNERS.length} signed={signed} stagger={0} className="w-[min(100%,48svh)] min-w-56" />
+      <ol className="mt-10 w-full max-w-sm">
+        {SIGNERS.map((signer, i) => (
+          <li key={signer} className="relative flex justify-between py-2.5">
+            <span>{signer}</span>
+            <m.span
+              aria-hidden="true"
+              initial={false}
+              animate={{ opacity: i < signed ? 1 : 0 }}
+              transition={{ duration: 0.8, ease: EASE, delay: i < signed ? 0.5 : 0 }}
+            >
+              {i === SIGNERS.length - 1 ? "Issued" : "Signed"}
+            </m.span>
+            <span className="absolute inset-x-0 bottom-0 bg-white/25">
+              <Line drawn={i < signed} className="bg-white" />
+            </span>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        onClick={() => {
+          setRun(run + 1);
+          setStep(0);
+        }}
+        className="link mt-5 min-h-11 cursor-pointer text-sm motion-reduce:hidden"
+      >
+        Play again
+      </button>
     </div>
   );
 }

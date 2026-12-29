@@ -1,7 +1,9 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import { useEffect, useState } from "react";
-import { Mark } from "./mark";
+import { EASE } from "./motion";
 
 const EVENT = "noc:toast";
 
@@ -26,13 +28,21 @@ export function Toaster() {
   }, [shown]);
 
   return (
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex justify-center">
-      {shown && (
-        <p key={shown.id} className="toast flex items-center gap-3 rounded-[10px] bg-ink px-4 py-3 font-medium text-white">
-          <Mark className="size-5 shrink-0 text-copy" />
-          {shown.message}
-        </p>
-      )}
+    <div role="status" className="pointer-events-none fixed inset-x-5 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-50 flex justify-center">
+      <AnimatePresence mode="popLayout">
+        {shown && (
+          <m.p
+            key={shown.id}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.2 } }}
+            transition={{ duration: 0.45, ease: EASE }}
+            className="toast bg-ink px-7 py-4 text-white"
+          >
+            {shown.message}
+          </m.p>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

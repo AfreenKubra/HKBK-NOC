@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Mark } from "@/components/mark";
-import { Qr } from "@/components/qr";
 import { signIn } from "./actions";
 import { Sample } from "./sample";
 
@@ -16,33 +14,32 @@ const ERRORS: Record<string, string> = {
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const { error, next } = await searchParams;
   return (
-    <main className="on-colour min-h-dvh bg-pad text-white">
-      <div className="wrap grid min-h-dvh content-center items-center gap-x-16 gap-y-12 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div>
-          <p className="flex items-center gap-2.5 text-lg font-bold">
-            <Mark className="size-6" />
-            HKBK NOC
-          </p>
-          <h1 className="mt-8">Your exam NOC, signed online</h1>
-          <p className="mt-4 max-w-md text-lg text-pad-pale">
+    <main className="grid min-h-dvh lg:grid-cols-2">
+      <div className="flex flex-col px-5 py-6 sm:px-12 lg:px-16 lg:py-10">
+        <p className="font-serif text-2xl">HKBK NOC</p>
+        <div className="my-auto py-14">
+          <h1 className="max-w-xl lg:text-[clamp(3.25rem,5.6vw,6.5rem)]">Your exam NOC, signed online</h1>
+          <p className="mt-7 max-w-md text-lg text-soft">
             HKBK College of Engineering. Students apply for the No Objection Certificate here, and staff approve it.
           </p>
           {typeof error === "string" && ERRORS[error] && (
-            <p role="alert" className="mt-6 max-w-md rounded-[10px] bg-copy px-4 py-3 font-medium text-ink">
+            <p role="alert" className="mt-7 max-w-md border border-stop px-5 py-4 text-stop">
               {ERRORS[error]}
             </p>
           )}
-          <form action={signIn} className="mt-8">
+          <form action={signIn} className="mt-10">
             <input type="hidden" name="next" value={typeof next === "string" ? next : ""} />
-            <button className="btn btn-paper min-h-13 w-full px-6 text-lg sm:w-auto">Sign in with your college Google account</button>
+            <button className="btn min-h-14 w-full px-8 text-base sm:w-auto">Sign in with your college Google account</button>
           </form>
-          <p className="mt-4">
-            <Link href="/privacy" className="link inline-flex min-h-11 items-center">
-              How your information is used
-            </Link>
-          </p>
         </div>
-        <Sample qr={<Qr value="Sample NOC, not valid" label="Sample QR code" />} />
+        <p>
+          <Link href="/privacy" className="link inline-flex min-h-11 items-center text-sm">
+            How your information is used
+          </Link>
+        </p>
+      </div>
+      <div className="on-colour grid place-items-center bg-bottle px-5 py-14 text-white sm:px-12">
+        <Sample />
       </div>
     </main>
   );

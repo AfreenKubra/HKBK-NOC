@@ -24,7 +24,7 @@ export default async function AdminPage() {
 
   return (
     <Page title={user.role === "admin" ? "Sections and rules" : `${user.department} sections`}>
-      <section className="panel">
+      <section className="sheet">
         <h2>Setting up a semester</h2>
         <ol className="mt-3 max-w-3xl list-decimal space-y-1.5 pl-5">
           <li>Add your teachers under <Link href="/admin/roles" className="link">Staff</Link>.</li>
@@ -34,10 +34,10 @@ export default async function AdminPage() {
         </ol>
       </section>
 
-      <section>
+      <section className="sheet">
         <h2>Sections</h2>
         {sections.length === 0 && <p className="mt-2 text-soft">None yet.</p>}
-        <ul className="mt-3 border-t-2 border-ink">
+        <ul className="mt-3 border-t border-rule">
           {sections.map((section) => {
             const { students = 0, subjects = 0, without_teacher = 0, without_mentor = 0, without_email = 0 } = progress.get(section.id) ?? {};
             const missing = [
@@ -51,7 +51,7 @@ export default async function AdminPage() {
             return (
               <li key={section.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-rule py-4">
                 <div>
-                  <p className="text-lg font-semibold">{section.department} semester {section.semester}, section {section.name}</p>
+                  <p className="text-lg font-medium">{section.department} semester {section.semester}, section {section.name}</p>
                   <p className="text-soft">
                     <Link href={`/admin/students?section=${section.id}`} className="link">{plural(students, "student")}</Link>, {plural(subjects, "subject")}
                   </p>
@@ -85,7 +85,7 @@ export default async function AdminPage() {
         </details>
       </section>
 
-      {user.role === "admin" && <section className="panel">
+      {user.role === "admin" && <section className="sheet">
         <h2>Attendance rules</h2>
         <ActionForm action={saveSettings} resetOnSuccess={false} className="mt-4">
           <div className="grid max-w-lg gap-4 sm:grid-cols-2">

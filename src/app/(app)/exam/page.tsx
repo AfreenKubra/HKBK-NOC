@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Bar } from "@/components/motion";
 import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
@@ -36,19 +37,19 @@ export default async function ExamPage() {
       lead="Students can apply only while a window is open, once per window. All times are Indian time."
       aside={
         <div className="w-full sm:w-72">
-          <p className="text-xl leading-snug font-semibold">{open ? `${open.name} is open` : "No window is open"}</p>
+          <p className="font-serif text-2xl leading-snug">{open ? `${open.name} is open` : "No window is open"}</p>
           {open && (
             <>
-              <div aria-hidden="true" className="mt-3 h-2 bg-pad-deep">
-                <div className="meter-fill h-full bg-copy" style={{ width: `${elapsed(open, now)}%` }} />
+              <div aria-hidden="true" className="mt-4 h-[3px] bg-rule">
+                <Bar percent={elapsed(open, now)} className="bg-ink" />
               </div>
-              <p className="mt-2 text-pad-pale">Closes {formatDateTime(open.closes_at)}</p>
+              <p className="mt-2 text-soft">Closes {formatDateTime(open.closes_at)}</p>
             </>
           )}
         </div>
       }
     >
-      <section className="panel">
+      <section className="sheet">
         <h2>Open a window</h2>
         <ActionForm action={createWindow} className="mt-4">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -69,13 +70,13 @@ export default async function ExamPage() {
         </ActionForm>
       </section>
       {windows.length > 0 && (
-        <section>
+        <section className="sheet">
           <h2>Windows</h2>
-          <ul className="mt-3 border-t-2 border-ink">
+          <ul className="mt-3 border-t border-rule">
             {windows.map((window) => (
               <li key={window.id} className="flex flex-wrap items-end justify-between gap-4 border-b border-rule py-4">
                 <div>
-                  <p className="text-lg font-semibold">
+                  <p className="text-lg font-medium">
                     {window.name}{" "}
                     <span className={state(window, now) === "Open" ? "text-pass" : "font-normal text-soft"}>({state(window, now)})</span>
                   </p>

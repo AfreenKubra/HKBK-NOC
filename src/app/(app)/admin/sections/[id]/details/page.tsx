@@ -37,13 +37,13 @@ export default async function DetailsPage({ params }: PageProps<"/admin/sections
         <ActionForm action={addDetails} announce resetOnSuccess={false}>
           <input type="hidden" name="id" value={id} />
           {taught.size > 0 && (
-            <section>
+            <section className="sheet">
               <h2>Teachers</h2>
-              <ul className="mt-3 border-t-2 border-ink">
+              <ul className="mt-3 border-t border-rule">
                 {[...taught].map(([name, subjects]) => (
                   <li key={name} className="grid gap-x-6 gap-y-2 border-b border-rule py-3 sm:grid-cols-2 sm:items-center">
                     <div>
-                      <p className="font-semibold">{name}</p>
+                      <p className="font-medium">{name}</p>
                       <p className="text-soft">{subjects.join(", ")}</p>
                     </div>
                     <input type="hidden" name="faculty" value={name} />
@@ -56,13 +56,13 @@ export default async function DetailsPage({ params }: PageProps<"/admin/sections
           {students.length > 0 && (
             <section className={taught.size > 0 ? "mt-10" : ""}>
               <h2>Students</h2>
-              <ul className="mt-3 border-t-2 border-ink">
+              <ul className="mt-3 border-t border-rule">
                 {students.map(({ usn, name }) => (
                   <li key={usn} className="grid gap-x-6 gap-y-2 border-b border-rule py-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.5fr)] sm:items-center">
-                    <p className="font-semibold">{name}</p>
+                    <p className="font-medium">{name}</p>
                     <input type="hidden" name="key" value={usn} />
                     <input type="hidden" name="student" value={name} />
-                    <input name="usn" placeholder="USN" autoCapitalize="characters" aria-label={`USN of ${name}`} className="field font-mono" />
+                    <input name="usn" placeholder="USN" autoCapitalize="characters" aria-label={`USN of ${name}`} className="field" />
                     <input name="email" type="email" placeholder="name@hkbk.edu.in" aria-label={`Email of ${name}`} className="field" />
                   </li>
                 ))}

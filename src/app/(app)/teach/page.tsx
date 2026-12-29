@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Bar } from "@/components/motion";
 import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
@@ -29,7 +30,7 @@ export default async function TeachPage() {
       title="Attendance"
       lead="A student can apply for a NOC once every subject has their attendance."
     >
-      <section>
+      <section className="sheet">
         <h2>{user.role === "admin" ? "All subjects" : "Your subjects"}</h2>
         {subjects.length === 0 && (
           <p className="mt-2">
@@ -43,21 +44,21 @@ export default async function TeachPage() {
             )}
           </p>
         )}
-        <ul className="mt-3 border-t-2 border-ink">
+        <ul className="mt-3 border-t border-rule">
           {subjects.map((subject) => (
             <li key={subject.id} className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-rule py-4">
               <div className="min-w-60 flex-1">
-                <p className="text-lg leading-snug font-semibold">
+                <p className="text-lg leading-snug font-medium">
                   {subject.name}, {subject.department} {subject.semester}{subject.section_name}
                 </p>
                 <p className="text-soft">
-                  <span className="font-mono text-[0.9375rem]">{subject.code}</span>, entered for {subject.entered} of {plural(subject.students, "student")}
+                  <span className="text-[0.9375rem]">{subject.code}</span>, entered for {subject.entered} of {plural(subject.students, "student")}
                   {user.role === "admin" && `, ${subject.faculty_name ?? subject.faculty_email ?? "no teacher yet"}`}
                 </p>
-                <div aria-hidden="true" className="mt-2 h-2 max-w-md bg-rule">
-                  <div
-                    className={`meter-fill h-full ${subject.entered < subject.students ? "bg-wait" : "bg-pass"}`}
-                    style={{ width: `${subject.students > 0 ? Math.min(100, (100 * subject.entered) / subject.students) : 0}%` }}
+                <div aria-hidden="true" className="mt-3 h-[3px] max-w-md bg-rule">
+                  <Bar
+                    percent={subject.students > 0 ? (100 * subject.entered) / subject.students : 0}
+                    className={subject.entered < subject.students ? "bg-wait" : "bg-pass"}
                   />
                 </div>
               </div>
@@ -69,12 +70,12 @@ export default async function TeachPage() {
         </ul>
       </section>
       {classes.length > 0 && (
-        <section>
+        <section className="sheet">
           <h2>{user.role === "admin" ? "All classes" : user.role === "hod" ? "Classes in your department" : "Your class"}</h2>
-          <ul className="mt-3 border-t-2 border-ink">
+          <ul className="mt-3 border-t border-rule">
             {classes.map((section) => (
               <li key={section.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
-                <p className="text-lg font-semibold">{sectionName(section)}</p>
+                <p className="text-lg font-medium">{sectionName(section)}</p>
                 <Link href={`/teach/class/${section.id}`} className="btn btn-quiet">{user.role === "hod" && section.class_teacher_email !== user.email ? "See totals" : "See totals and add credit"}</Link>
               </li>
             ))}

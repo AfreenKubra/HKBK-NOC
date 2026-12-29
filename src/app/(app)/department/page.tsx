@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Bar } from "@/components/motion";
 import { Page } from "@/components/page";
-import { StatusText } from "@/components/stamp";
+import { StatusText } from "@/components/status-text";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
 import { createUserClient } from "@/lib/supabase/server";
@@ -66,7 +67,7 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
         </div>
         <button className="btn btn-quiet">Show</button>
       </form>
-      <section>
+      <section className="sheet">
         {rows.length === 0 ? (
           <p>No requests match.</p>
         ) : (
@@ -78,8 +79,8 @@ export default async function DepartmentPage({ searchParams }: PageProps<"/depar
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td data-l="Student">
-                    <span className="font-semibold">{row.student_name}</span>
-                    <span className="block font-mono text-[0.9375rem] text-soft">{row.usn}</span>
+                    <span className="font-medium">{row.student_name}</span>
+                    <span className="block text-[0.9375rem] text-soft">{row.usn}</span>
                   </td>
                   <td data-l="Section">{row.semester}{row.section_name}</td>
                   <td data-l="Attendance">{row.attendance_pct}%</td>
@@ -111,7 +112,7 @@ function Stages({ counts, selected }: { counts: { status: RequestStatus; count: 
         ? "bg-stop"
         : status === "on_hold" || status === "ineligible" || status === "condonation_pending"
           ? "bg-wait"
-          : "bg-pad";
+          : "bg-ink";
   const most = Math.max(...present.map(({ count }) => count));
   return (
     <nav aria-label="Requests by status">
@@ -122,11 +123,13 @@ function Stages({ counts, selected }: { counts: { status: RequestStatus; count: 
               href={selected === status ? "/department" : `/department?status=${status}`}
               scroll={false}
               aria-current={selected === status ? "true" : undefined}
-              className="grid min-h-12 grid-cols-[12rem_minmax(0,1fr)_2.5rem] items-center gap-3 hover:bg-tint aria-[current]:bg-tint aria-[current]:font-semibold"
+              className="grid min-h-12 grid-cols-[12rem_minmax(0,1fr)_2.5rem] items-center gap-3 hover:bg-tint aria-[current]:bg-tint aria-[current]:font-medium"
             >
               {STATUS_LABEL[status]}
-              <span aria-hidden="true" className={`meter-fill h-4 ${tone(status)}`} style={{ width: `${(100 * count) / most}%` }} />
-              <span className="text-right text-lg font-semibold tabular-nums">{count}</span>
+              <span aria-hidden="true" className="block h-[3px]">
+                <Bar percent={(100 * count) / most} className={tone(status)} />
+              </span>
+              <span className="text-right font-serif text-2xl tabular-nums">{count}</span>
             </Link>
           </li>
         ))}

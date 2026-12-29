@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { ViewTransition } from "react";
 import { ActionForm } from "@/components/action-form";
-import { Stamper } from "@/components/mark";
 import { AttendanceMeter } from "@/components/meter";
+import { Figure, Rows } from "@/components/motion";
 import { Page } from "@/components/page";
+import { Rosette } from "@/components/rosette";
 import { SelectAll } from "@/components/select-all";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
@@ -32,9 +32,7 @@ export default async function InboxPage() {
   const reached = open.filter((item) => isReached(item, item.noc_requests.approvals, item.noc_requests));
   const items = reached.filter((item) => item.decision === "pending");
   const held = reached.filter((item) => item.decision === "hold");
-  const groups = Map.groupBy(items, (item) =>
-    item.stage === "subject" ? `${item.subject_code} ${item.subject_name}` : STAGE_LABEL[item.stage],
-  );
+  const groups = Map.groupBy(items, (item) => (item.stage === "subject" ? `${item.subject_code} ${item.subject_name}` : STAGE_LABEL[item.stage]));
   const order = (list: Item[]) => STAGES.indexOf(list[0].stage);
 
   const later = open.length - reached.length;
@@ -45,19 +43,17 @@ export default async function InboxPage() {
       lead={later > 0 && `${later} more will reach you after earlier steps.`}
       aside={
         items.length > 0 && (
-          <p className="flex items-baseline gap-3 text-pad-pale">
-            <span key={items.length} className="arrive text-6xl leading-none font-bold text-white tabular-nums">
-              {items.length}
-            </span>
-            waiting for you
+          <p className="flex items-end gap-4 text-soft">
+            <Figure value={items.length} />
+            <span className="pb-2">waiting for you</span>
           </p>
         )
       }
     >
       {items.length === 0 && (
-        <div className="arrive py-6">
-          <Stamper className="w-24" />
-          <p className="mt-4 text-xl font-semibold">Nothing is waiting for you.</p>
+        <div className="py-6">
+          <Rosette bands={5} signed={5} className="w-36 text-bottle" />
+          <p className="mt-6 font-serif text-3xl">Nothing is waiting for you.</p>
         </div>
       )}
       {[...groups]
@@ -67,17 +63,20 @@ export default async function InboxPage() {
           <Group key={title} id={`group-${title.replace(/\W+/g, "-")}`} title={title} items={list} userEmail={user.email} />
         ))}
       {held.length > 0 && (
-        <section>
+        <section className="sheet">
           <h2>On hold</h2>
           <p className="mt-1 text-soft">These wait for the student to reply. Approve one yourself if it is already settled.</p>
-          <ul className="mt-4 border-t-2 border-ink">
-            {held.map((item) => (
-              <ViewTransition key={item.id} exit="filed" update="row" default="none">
-                <li className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-rule bg-white py-4">
+          <Rows
+            className="border-t border-rule"
+            rowClassName="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-rule bg-white py-4"
+            items={held.map((item) => ({
+              id: item.id,
+              row: (
+                <>
                   <div>
-                    <p className="text-lg leading-snug font-semibold">{item.noc_requests.student_name}</p>
+                    <p className="text-lg leading-snug font-medium">{item.noc_requests.student_name}</p>
                     <p className="text-soft">
-                      <span className="font-mono text-[0.9375rem]">{item.noc_requests.usn}</span>,{" "}
+                      <span className="text-[0.9375rem]">{item.noc_requests.usn}</span>,{" "}
                       {item.stage === "subject" ? item.subject_name : STAGE_LABEL[item.stage]}: {item.reason}
                     </p>
                   </div>
@@ -87,10 +86,10 @@ export default async function InboxPage() {
                       Approve now
                     </button>
                   </ActionForm>
-                </li>
-              </ViewTransition>
-            ))}
-          </ul>
+                </>
+              ),
+            }))}
+          />
         </section>
       )}
     </Page>
@@ -102,8 +101,8 @@ function Group({ id, title, items, userEmail }: { id: string; title: string; ite
   const bulk = !items[0].stage.startsWith("condonation") && items.length > 1;
   const sorted = [...items].sort((a, b) => a.noc_requests.usn.localeCompare(b.noc_requests.usn));
   return (
-    <section>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-2 border-ink pb-3">
+    <section className="sheet">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-rule pb-3">
         <h2>
           {title} <span className="font-normal text-soft">{items.length}</span>
         </h2>
@@ -116,13 +115,10 @@ function Group({ id, title, items, userEmail }: { id: string; title: string; ite
           </ActionForm>
         )}
       </div>
-      <ul>
-        {sorted.map((item) => (
-          <ViewTransition key={item.id} exit="filed" update="row" default="none">
-            <Row item={item} bulkForm={bulk ? id : null} userEmail={userEmail} />
-          </ViewTransition>
-        ))}
-      </ul>
+      <Rows
+        rowClassName="flex gap-3 border-b border-rule bg-white py-6"
+        items={sorted.map((item) => ({ id: item.id, row: <Row item={item} bulkForm={bulk ? id : null} userEmail={userEmail} /> }))}
+      />
     </section>
   );
 }
@@ -132,7 +128,7 @@ function Row({ item, bulkForm, userEmail }: { item: Item; bulkForm: string | nul
   const condonation = item.stage.startsWith("condonation");
   const shortage = request.attendance_pct < request.attendance_threshold;
   return (
-    <li className="flex gap-3 border-b border-rule bg-white py-5">
+    <>
       {bulkForm && (
         <label className="-m-2.5 grid size-11 shrink-0 cursor-pointer place-items-center self-start">
           <input
@@ -141,36 +137,31 @@ function Row({ item, bulkForm, userEmail }: { item: Item; bulkForm: string | nul
             name="approval"
             value={item.id}
             aria-label={`Select ${request.student_name}`}
-            className="size-5 cursor-pointer accent-pad"
+            className="size-5 cursor-pointer accent-ink"
           />
         </label>
       )}
       <div className="grid min-w-0 flex-1 gap-x-8 gap-y-4 md:grid-cols-[minmax(0,1fr)_15rem] lg:grid-cols-[minmax(0,1fr)_15rem_auto]">
         <div>
-          <p className="text-lg leading-snug font-semibold">{request.student_name}</p>
+          <p className="text-lg leading-snug font-medium">{request.student_name}</p>
           <p className="text-soft">
-            <span className="font-mono text-[0.9375rem]">{request.usn}</span>, {request.department} {request.semester}
+            <span className="text-[0.9375rem]">{request.usn}</span>, {request.department} {request.semester}
             {request.section_name}
             {shortage && !condonation && ", shortage condoned"}
           </p>
           {item.approver_email !== userEmail && (
-            <p className="mt-1 text-sm text-soft">
-              Assigned to {item.approver_name || item.approver_email}. You would be deciding as admin.
-            </p>
+            <p className="mt-1 text-sm text-soft">Assigned to {item.approver_name || item.approver_email}. You would be deciding as admin.</p>
           )}
           {condonation && (
-            <a
-              href={`/api/documents/${request.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className="link inline-flex min-h-11 items-center"
-            >
+            <a href={`/api/documents/${request.id}`} target="_blank" rel="noreferrer" className="link inline-flex min-h-11 items-center">
               Open supporting document
             </a>
           )}
           {item.student_response && (
-            <div className="mt-3 max-w-xl rounded-[10px] bg-tint px-4 py-3">
-              <p className="text-sm text-soft">{item.decided_by === userEmail ? "You put this on hold" : "Put on hold"}: {item.reason}</p>
+            <div className="mt-3 max-w-xl bg-tint px-4 py-3">
+              <p className="text-sm text-soft">
+                {item.decided_by === userEmail ? "You put this on hold" : "Put on hold"}: {item.reason}
+              </p>
               <p className="mt-1">Student replied: {item.student_response}</p>
             </div>
           )}
@@ -208,7 +199,7 @@ function Row({ item, bulkForm, userEmail }: { item: Item; bulkForm: string | nul
           </details>
         </div>
       </div>
-    </li>
+    </>
   );
 }
 

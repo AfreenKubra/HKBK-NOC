@@ -45,7 +45,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
       title="Students"
       lead="Everyone from first to fourth year. A student signs in with the email listed here."
     >
-      <section className="panel">
+      <section className="sheet">
         <h2>Add or update students</h2>
         <p className="mt-2 max-w-3xl text-soft">
           Copy these columns from Excel or Google Sheets, in this order: USN, name, email, semester, section, mentor email. The mentor
@@ -64,13 +64,13 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
             required
             spellCheck={false}
             placeholder={"1HK26AI001\tAsha Khan\tasha@hkbk.edu.in\t1\tA\tmentor@hkbk.edu.in"}
-            className="field font-mono"
+            className="field"
           />
           <button className="btn mt-4">Save students</button>
         </ActionForm>
       </section>
 
-      <section>
+      <section className="sheet">
         <form className="flex flex-wrap items-end gap-3">
           <div className="w-full sm:w-64">
             <label htmlFor="q" className="label">Name or USN</label>
@@ -91,7 +91,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
         ) : (
           <ActionForm id="students" action={changeStudents} resetOnSuccess={false} className="mt-5">
             <SelectAll formId="students" />
-            <div className="mt-2 md:border-t-0 border-t-2 border-ink">
+            <div className="mt-2 md:border-t-0 border-t border-rule">
               <table className="table">
                 <thead>
                   <tr><th><span className="sr-only">Select</span></th><th>Student</th><th>Section</th><th>Email</th><th>Mentor</th></tr>
@@ -101,12 +101,12 @@ export default async function StudentsPage({ searchParams }: PageProps<"/admin/s
                     <tr key={row.usn}>
                       <td>
                         <label className="-m-2.5 grid size-11 cursor-pointer place-items-center">
-                          <input type="checkbox" name="usn" value={row.usn} aria-label={`Select ${row.name}`} className="size-5 cursor-pointer accent-pad" />
+                          <input type="checkbox" name="usn" value={row.usn} aria-label={`Select ${row.name}`} className="size-5 cursor-pointer accent-ink" />
                         </label>
                       </td>
                       <td data-l="Student">
-                        <span className="font-semibold">{row.name}</span>
-                        <span className="block font-mono text-[0.9375rem] text-soft">{showUsn(row.usn)}</span>
+                        <span className="font-medium">{row.name}</span>
+                        <span className="block text-[0.9375rem] text-soft">{showUsn(row.usn)}</span>
                       </td>
                       <td data-l="Section">{sectionOf.get(row.section_id)}</td>
                       <td data-l="Email">{row.email ?? <span className="text-stop">Not added</span>}</td>

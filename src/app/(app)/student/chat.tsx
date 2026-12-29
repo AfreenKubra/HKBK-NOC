@@ -1,5 +1,6 @@
 "use client";
 
+import * as m from "motion/react-m";
 import { useState, type CSSProperties } from "react";
 
 interface Message {
@@ -49,9 +50,9 @@ export function Chat() {
       </p>
       <div aria-live="polite" className="mt-4 space-y-3">
         {messages.map((message, i) => (
-          <p key={i} className={`arrive w-fit rounded-2xl px-4 py-2.5 ${message.role === "user" ? "ml-auto max-w-[85%] bg-pad text-white" : "max-w-[92%] bg-white whitespace-pre-wrap"}`}>
+          <m.p key={i} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className={`w-fit px-4 py-3 ${message.role === "user" ? "ml-auto max-w-[85%] bg-ink text-white" : "max-w-[92%] bg-white whitespace-pre-wrap"}`}>
             {message.text}
-          </p>
+          </m.p>
         ))}
         {busy && (
           <p className="dots text-soft">

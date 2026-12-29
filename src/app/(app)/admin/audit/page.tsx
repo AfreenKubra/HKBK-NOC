@@ -31,7 +31,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
         </div>
         <button className="btn btn-quiet">Show</button>
       </form>
-      <section>
+      <section className="sheet">
         {rows.length === 0 ? <p>No entries.</p> : (
           <table className="table">
             <thead><tr><th>When</th><th>Who</th><th>What</th><th>Status after</th><th>Detail</th></tr></thead>
@@ -40,7 +40,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
                 <tr key={row.id}>
                   <td data-l="When" className="md:whitespace-nowrap">{formatDateTime(row.at)}</td>
                   <td data-l="Who">{row.actor_email}</td>
-                  <td data-l="What">{row.action}{row.request_id && <span className="block font-mono text-sm text-soft">{row.request_id.slice(0, 8)}</span>}</td>
+                  <td data-l="What">{row.action}{row.request_id && <span className="block text-sm text-soft">{row.request_id.slice(0, 8)}</span>}</td>
                   <td data-l="Status after">{row.from_status === row.to_status ? "" : label(row.to_status)}</td>
                   <td data-l="Detail" className="max-w-sm break-words">{row.detail}</td>
                 </tr>

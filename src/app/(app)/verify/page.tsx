@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
+import { Curtain } from "@/components/motion";
 import { Page } from "@/components/page";
 import { unwrap } from "@/lib/action";
 import { requireRole } from "@/lib/auth";
@@ -40,8 +41,9 @@ export default async function VerifyPage({ searchParams }: PageProps<"/verify">)
   return (
     <Page title="Verify a NOC" lead="Scan the QR code with a phone camera, or type the number printed on the NOC.">
       {result === "invalid" && (
-        <section role="alert" className="on-colour rounded-2xl bg-stop p-6 text-white sm:p-10">
-          <h2 className="text-3xl font-bold sm:text-4xl">Do not accept this NOC</h2>
+        <section role="alert" className="on-colour relative isolate p-6 text-white sm:p-12">
+          <Curtain className="bg-stop" />
+          <h2 className="text-4xl sm:text-6xl">Do not accept this NOC</h2>
           <p className="mt-3 text-lg">It does not match any approved NOC in the system.</p>
         </section>
       )}
@@ -56,7 +58,7 @@ export default async function VerifyPage({ searchParams }: PageProps<"/verify">)
             autoComplete="off"
             autoCapitalize="characters"
             placeholder="NOC-2026-00001"
-            className="field font-mono"
+            className="field"
           />
         </div>
         <button className="btn">Look up</button>
@@ -76,8 +78,9 @@ function Result({ request }: { request: Found }) {
     ["Approved", formatDateTime(request.issued_at!)],
   ];
   return (
-    <section key={request.status} className={`on-colour rounded-2xl p-6 text-white sm:p-10 ${issued ? "bg-wait" : "bg-pass"}`}>
-      <h2 className="stamp stamp-big whitespace-normal">{issued ? "Hall ticket already issued" : "Valid NOC"}</h2>
+    <section key={request.status} className="on-colour relative isolate p-6 text-white sm:p-12">
+      <Curtain className={issued ? "bg-wait" : "bg-bottle"} />
+      <h2 className="text-4xl sm:text-6xl">{issued ? "Hall ticket already issued" : "Valid NOC"}</h2>
       <p className="mt-6 text-lg">
         {issued
           ? `Issued ${formatDateTime(request.hall_ticket_issued_at!)} by ${request.hall_ticket_issued_by}. Do not issue another.`
@@ -87,14 +90,14 @@ function Result({ request }: { request: Found }) {
         {facts.map(([label, value]) => (
           <div key={label}>
             <dt className="text-sm">{label}</dt>
-            <dd className="text-xl leading-snug font-semibold">{value}</dd>
+            <dd className="text-lg leading-snug font-medium">{value}</dd>
           </div>
         ))}
       </dl>
       {!issued && (
         <ActionForm action={issueHallTicket} announce className="mt-8">
           <input type="hidden" name="request" value={request.id} />
-          <button className="btn min-h-13 bg-white px-7 text-lg text-pass hover:bg-tint">Hall ticket issued</button>
+          <button className="btn btn-paper min-h-14 px-8 text-base">Hall ticket issued</button>
         </ActionForm>
       )}
     </section>

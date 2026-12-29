@@ -27,7 +27,8 @@ A hold returns the request to the student and then to the same approver. A rejec
 | `src/lib/agent/` | The assistant: tools, redaction, prompt |
 | `src/app/(app)/` | One folder per role's pages |
 | `src/app/globals.css` | Colours, controls and all motion. Pink means the reader has to act. Motion is off under reduced motion |
-| `src/components/slip.tsx` | The certificate that fills with stamps |
+| `src/components/certificate.tsx` | The certificate, engraved one band at a time as people sign |
+| `src/components/motion.tsx` | Shared movement, made with [Motion](https://motion.dev) (Framer Motion) |
 
 Differences from the original plan:
 

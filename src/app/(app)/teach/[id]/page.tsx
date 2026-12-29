@@ -46,7 +46,7 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
       lead="Type the total classes held and how many each student attended, from the start of the semester. You can change it any time, but a NOC that is already applied for keeps the figure it had."
       back={{ href: "/teach", label: "Back to attendance" }}
     >
-      <section>
+      <section className="sheet">
         {students.length === 0 ? (
           <p>This section has no students yet.</p>
         ) : (
@@ -62,17 +62,17 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
               <span>Attended</span>
               <span>Hold the NOC</span>
             </div>
-            <ul className="mt-8 border-t-2 border-ink md:mt-0">
+            <ul className="mt-8 border-t border-rule md:mt-0">
               {students.map(({ usn, name }) => {
                 const row = saved.get(usn);
                 return (
                   <li key={usn} className={`grid grid-cols-2 items-center gap-x-3 gap-y-2 border-b border-rule py-4 md:py-3 ${COLUMNS}`}>
                     <div className="col-span-2 md:col-span-1">
-                      <p className="font-semibold">{name}</p>
-                      <p className="font-mono text-[0.9375rem] text-soft">{showUsn(usn)}</p>
+                      <p className="font-medium">{name}</p>
+                      <p className="text-[0.9375rem] text-soft">{showUsn(usn)}</p>
                       {subject.elective && (
                         <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
-                          <input type="checkbox" name="not_taking" value={usn} defaultChecked={row?.enrolled === false} className="size-5 cursor-pointer accent-pad" />
+                          <input type="checkbox" name="not_taking" value={usn} defaultChecked={row?.enrolled === false} className="size-5 cursor-pointer accent-ink" />
                           Does not take this elective
                         </label>
                       )}
@@ -82,11 +82,11 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
                     {/* Keyed by the saved value, so the number typed for the whole class shows up after saving. */}
                     <div>
                       <span aria-hidden="true" className="label md:hidden">Held</span>
-                      <input key={`held ${row?.held}`} name="held" inputMode="numeric" defaultValue={row?.held ?? ""} placeholder="Held" aria-label={`Classes held for ${name}`} className="field" />
+                      <input key={`held ${row?.held}`} name="held" inputMode="numeric" defaultValue={row?.held ?? ""} placeholder="Held" aria-label={`Classes held for ${name}`} className="field field-box" />
                     </div>
                     <div>
                       <span aria-hidden="true" className="label md:hidden">Attended</span>
-                      <input key={`attended ${row?.attended}`} name="attended" inputMode="numeric" defaultValue={row?.attended ?? ""} placeholder="Attended" aria-label={`Classes ${name} attended`} className="field" />
+                      <input key={`attended ${row?.attended}`} name="attended" inputMode="numeric" defaultValue={row?.attended ?? ""} placeholder="Attended" aria-label={`Classes ${name} attended`} className="field field-box" />
                     </div>
                     <div className="col-span-2 md:col-span-1">
                       {applied.has(usn) ? (
@@ -95,7 +95,7 @@ export default async function SubjectPage({ params }: PageProps<"/teach/[id]">) 
                           <p className="text-sm text-soft">Applied. Approve or hold under <Link href="/inbox" className="link">To approve</Link>.</p>
                         </>
                       ) : (
-                        <input name="hold" maxLength={500} defaultValue={row?.hold_reason ?? ""} placeholder="Hold the NOC? Write why" aria-label={`Reason to hold the NOC of ${name}`} className="field" />
+                        <input name="hold" maxLength={500} defaultValue={row?.hold_reason ?? ""} placeholder="Hold the NOC? Write why" aria-label={`Reason to hold the NOC of ${name}`} className="field field-box" />
                       )}
                     </div>
                   </li>

@@ -1,5 +1,6 @@
 "use client";
 
+import * as m from "motion/react-m";
 import { startTransition, useActionState, useEffect, useRef, type ComponentProps, type CSSProperties, type FormEvent } from "react";
 import type { ActionState } from "@/lib/action";
 import { toast } from "./toaster";
@@ -82,7 +83,13 @@ export function ActionForm({
 export function FormMessage({ state }: { state: ActionState }) {
   if (!state) return null;
   return (
-    <div role={state.ok ? "status" : "alert"} className={`arrive mt-3 ${state.ok ? "text-pass" : "w-fit rounded-[10px] border border-stop bg-white px-4 py-2.5 text-stop"}`}>
+    <m.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      role={state.ok ? "status" : "alert"}
+      className={`mt-4 ${state.ok ? "text-pass" : "w-fit border border-stop bg-white px-5 py-3.5 text-stop"}`}
+    >
       <p className="font-medium">{state.message}</p>
       {state.details && (
         <ul className="mt-1 max-h-72 list-disc overflow-y-auto pl-5">
@@ -91,6 +98,6 @@ export function FormMessage({ state }: { state: ActionState }) {
           ))}
         </ul>
       )}
-    </div>
+    </m.div>
   );
 }

@@ -35,15 +35,15 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
       lead={`Final attendance is the average of all subjects, rounded up, plus credit points, as in the department's attendance statement. A NOC needs ${settings.attendance_threshold}%.`}
       back={{ href: "/teach", label: "Back to attendance" }}
     >
-      <section>
+      <section className="sheet">
         <ActionForm action={saveCredits} announce resetOnSuccess={false}>
           <input type="hidden" name="id" value={id} />
-          <ul className="border-t-2 border-ink">
+          <ul className="-mt-6">
             {students.map((student) => (
               <li key={student.usn} className="grid gap-x-8 gap-y-3 border-b border-rule py-4 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)] md:items-center">
                 <div>
-                  <p className="font-semibold">{student.name}</p>
-                  <p className="font-mono text-[0.9375rem] text-soft">{showUsn(student.usn)}</p>
+                  <p className="font-medium">{student.name}</p>
+                  <p className="text-[0.9375rem] text-soft">{showUsn(student.usn)}</p>
                 </div>
                 <div className="text-sm">
                   {student.final === null ? (
@@ -72,7 +72,7 @@ export default async function ClassPage({ params }: PageProps<"/teach/class/[id]
                     <Credit key={kind} className="text-sm text-soft capitalize">
                       {kind}
                       {canCredit ? (
-                        <input name={kind} inputMode="decimal" defaultValue={student[kind] || ""} aria-label={`${kind} credit for ${student.name}`} className="field mt-1 text-ink" />
+                        <input name={kind} inputMode="decimal" defaultValue={student[kind] || ""} aria-label={`${kind} credit for ${student.name}`} className="field field-box mt-1" />
                       ) : (
                         <span className="block text-base font-medium text-ink">{student[kind] || "None"}</span>
                       )}

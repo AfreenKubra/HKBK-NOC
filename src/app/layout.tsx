@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { Hanken_Grotesk, Libre_Caslon_Condensed } from "next/font/google";
+import { MotionRoot } from "@/components/motion";
 import "./globals.css";
 
-const sans = Archivo({ variable: "--font-archivo", subsets: ["latin"], axes: ["wdth"] });
-const mono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "600"] });
+const sans = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"] });
+const serif = Libre_Caslon_Condensed({ adjustFontFallback: false, fallback: ["Georgia", "serif"], variable: "--font-caslon", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "HKBK NOC", template: "%s | HKBK NOC" },
@@ -13,8 +14,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} antialiased`}>
-      <body className="font-sans">{children}</body>
+    <html lang="en" className={`${sans.variable} ${serif.variable} antialiased`}>
+      <body className="font-sans">
+        <MotionRoot>{children}</MotionRoot>
+      </body>
     </html>
   );
 }

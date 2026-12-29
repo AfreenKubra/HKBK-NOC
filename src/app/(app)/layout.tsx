@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Mark } from "@/components/mark";
 import { Nav } from "@/components/nav";
 import { Toaster } from "@/components/toaster";
 import { currentUser } from "@/lib/auth";
@@ -47,17 +46,16 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   if (!user) redirect("/login?error=session");
   return (
     <>
-      <header className="on-colour bg-pad text-white" style={{ viewTransitionName: "site-header" }}>
-        <div className="wrap flex flex-wrap items-center gap-x-8 pt-2 sm:pt-3">
-          <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 text-lg font-bold">
-            <Mark className="size-6" />
+      <header className="border-b border-ink">
+        <div className="wrap flex flex-wrap items-center gap-x-10 pt-2 pb-1 sm:pt-3">
+          <Link href="/" className="inline-flex min-h-11 items-center font-serif text-2xl">
             HKBK NOC
           </Link>
-          <Nav items={NAV[user.role]} />
-          <form action="/auth/signout" method="post" className="ml-auto flex items-center gap-4 text-sm">
-            <span className="hidden text-pad-pale md:inline">{user.email}</span>
+          <form action="/auth/signout" method="post" className="ml-auto flex items-center gap-6 text-[0.9375rem] sm:order-1">
+            <span className="hidden text-soft md:inline">{user.email}</span>
             <button className="link min-h-11 cursor-pointer">Sign out</button>
           </form>
+          <Nav items={NAV[user.role]} />
         </div>
       </header>
       <main>{children}</main>

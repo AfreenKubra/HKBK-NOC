@@ -6,7 +6,7 @@ export function SelectAll({ formId }: { formId: string }) {
     <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
       <input
         type="checkbox"
-        className="size-5 cursor-pointer accent-pad"
+        className="size-5 cursor-pointer accent-ink"
         onChange={(event) => {
           const form = document.getElementById(formId) as HTMLFormElement;
           for (const box of form.elements) {

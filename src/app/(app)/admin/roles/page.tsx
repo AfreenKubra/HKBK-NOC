@@ -31,7 +31,7 @@ export default async function RolesPage() {
           : "Teachers, mentors, the HOD, accounts and the exam section. Anyone not listed here is treated as a student."
       }
     >
-      <section className="panel">
+      <section className="sheet">
         <h2>Add teachers</h2>
         <ActionForm action={importStaff} className="mt-4">
           <div className="max-w-40">
@@ -39,11 +39,11 @@ export default async function RolesPage() {
             <input id="staff-department" name="department" placeholder="AIML" className="field" {...departmentField(user)} />
           </div>
           <label htmlFor="rows" className="label mt-4">Name and email, one teacher per line, or copied from a spreadsheet</label>
-          <textarea id="rows" name="rows" rows={5} required spellCheck={false} placeholder="Prof. Rao, rao@hkbk.edu.in" className="field font-mono" />
+          <textarea id="rows" name="rows" rows={5} required spellCheck={false} placeholder="Prof. Rao, rao@hkbk.edu.in" className="field" />
           <button className="btn mt-4">Save teachers</button>
         </ActionForm>
       </section>
-      {!own && <section className="panel">
+      {!own && <section className="sheet">
         <h2>Give someone a role</h2>
         <ActionForm action={assignRole} className="mt-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -69,14 +69,14 @@ export default async function RolesPage() {
           <button className="btn mt-4">Save role</button>
         </ActionForm>
       </section>}
-      <section>
+      <section className="sheet">
         <table className="table">
           <thead><tr><th>Name</th><th>Role</th><th>Department</th><th>Added by</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.email}>
                 <td data-l="Name">
-                  {row.name && <span className="block font-semibold">{row.name}</span>}
+                  {row.name && <span className="block font-medium">{row.name}</span>}
                     <span className="block">{row.email}</span>
                 </td>
                 <td data-l="Role">{ROLE_LABEL[row.role]}</td>

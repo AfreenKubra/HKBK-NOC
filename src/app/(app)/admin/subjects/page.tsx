@@ -30,7 +30,7 @@ export default async function SubjectsPage() {
       title="Subjects"
       lead="Every section in a semester takes these subjects and labs. Each one is cleared by its own teacher."
     >
-      <section className="panel">
+      <section className="sheet">
         <h2>Add or update subjects</h2>
         <ActionForm action={saveSubjects} className="mt-4">
           <div className="grid max-w-md gap-4 sm:grid-cols-2">
@@ -53,7 +53,7 @@ export default async function SubjectsPage() {
             required
             spellCheck={false}
             placeholder={"BAI501, Machine Learning\nBAI515A, Computer Vision, elective"}
-            className="field font-mono"
+            className="field"
           />
           <p className="mt-2 text-sm text-soft">
             Write “elective” after a third comma if only some students take it. A lab with the same code as its theory paper is saved as
@@ -66,11 +66,11 @@ export default async function SubjectsPage() {
       {[...groups].map(([title, list]) => (
         <section key={title}>
           <h2>{title}</h2>
-          <ul className="mt-3 border-t-2 border-ink">
+          <ul className="mt-3 border-t border-rule">
             {list.map((subject) => (
               <li key={subject.id} className="flex items-center justify-between gap-x-6 border-b border-rule py-1.5">
                 <p>
-                  <span className="mr-3 font-mono text-[0.9375rem]">{subject.code}</span>
+                  <span className="mr-3 text-[0.9375rem]">{subject.code}</span>
                   {subject.name}
                   {subject.elective && <span className="text-soft"> (elective)</span>}
                 </p>

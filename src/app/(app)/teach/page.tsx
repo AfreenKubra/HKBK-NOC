@@ -31,7 +31,18 @@ export default async function TeachPage() {
     >
       <section>
         <h2>{user.role === "admin" ? "All subjects" : "Your subjects"}</h2>
-        {subjects.length === 0 && <p className="mt-2">No subject is allotted to you yet. The admin does that.</p>}
+        {subjects.length === 0 && (
+          <p className="mt-2">
+            No subject is allotted to you yet.{" "}
+            {user.role === "staff" ? (
+              "The admin or your HOD does that."
+            ) : (
+              <>
+                You can choose teachers under <Link href="/admin" className="link">Sections</Link>.
+              </>
+            )}
+          </p>
+        )}
         <ul className="mt-3 border-t-2 border-ink">
           {subjects.map((subject) => (
             <li key={subject.id} className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b border-rule py-4">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
 import { unwrap } from "@/lib/action";
-import { requireRole } from "@/lib/auth";
+import { departmentField, managedDepartment, requireRole } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
 import { removeSubject, saveSubjects } from "./actions";
 
@@ -17,9 +17,11 @@ interface Subject {
 }
 
 export default async function SubjectsPage() {
-  await requireRole("admin");
-  const subjects: Subject[] =
-    unwrap(await createServiceClient().from("subjects").select().order("department").order("semester").order("code")) ?? [];
+  const user = await requireRole("hod");
+  const own = managedDepartment(user);
+  let query = createServiceClient().from("subjects").select().order("department").order("semester").order("code");
+  if (own) query = query.eq("department", own);
+  const subjects: Subject[] = unwrap(await query) ?? [];
   const groups = Map.groupBy(subjects, (s) => `${s.department} semester ${s.semester}`);
 
   return (
@@ -35,7 +37,7 @@ export default async function SubjectsPage() {
           <div className="grid max-w-md gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="department" className="label">Department</label>
-              <input id="department" name="department" defaultValue={subjects[0]?.department} placeholder="AIML" required className="field" />
+              <input id="department" name="department" defaultValue={subjects[0]?.department} placeholder="AIML" required className="field" {...departmentField(user)} />
             </div>
             <div>
               <label htmlFor="semester" className="label">Semester</label>

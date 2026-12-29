@@ -1,5 +1,7 @@
 import { STAGES, type Approval, type ExamWindow, type NocRequest, type Stage } from "./types";
 
+export const isCondonation = (stage: Stage) => stage.startsWith("condonation");
+
 /** True when it is this row's turn: the request is open and every earlier stage has approved. */
 export function isReached(
   approval: Approval,
@@ -7,7 +9,8 @@ export function isReached(
   request: Pick<NocRequest, "status" | "condonation_doc_path">,
 ): boolean {
   if (["ineligible", "rejected", "approved", "hall_ticket_issued"].includes(request.status)) return false;
-  if (approval.stage === "condonation_class" && !request.condonation_doc_path) return false;
+  // Either the class teacher or the HOD settles condonation, so neither waits for the other.
+  if (isCondonation(approval.stage)) return request.condonation_doc_path !== null;
   const order = STAGES.indexOf(approval.stage);
   return all.every((other) => STAGES.indexOf(other.stage) >= order || other.decision === "approved");
 }
@@ -62,7 +65,7 @@ export function nextSteps(
     }
     case "condonation_pending":
       return request.condonation_doc_path
-        ? ["Nothing to do. Your condonation request is being reviewed."]
+        ? ["Nothing to do. Your condonation request is with your class teacher and the HOD. Either of them can approve it."]
         : [`Upload a supporting document (PDF or JPG, up to 2 MB) for attendance below ${request.attendance_threshold}%.`];
     case "on_hold":
       return approvals

@@ -4,7 +4,7 @@ import type { Approval } from "@/lib/types";
 
 /**
  * The condonation document of one request. It is often a medical certificate, so
- * only the student, the two people who decide on condonation and admins can open it.
+ * only the student, the class teacher, the HOD and admins can open it.
  */
 export async function GET(_: Request, { params }: RouteContext<"/api/documents/[id]">) {
   const notFound = new Response("Document not found.", { status: 404 });
@@ -14,13 +14,14 @@ export async function GET(_: Request, { params }: RouteContext<"/api/documents/[
   const service = createServiceClient();
   const { data: request } = await service
     .from("noc_requests")
-    .select("student_id, condonation_doc_path, approvals(stage, approver_email)")
+    .select("student_id, department, condonation_doc_path, approvals(stage, approver_email)")
     .eq("id", id)
     .maybeSingle();
   if (!request?.condonation_doc_path) return notFound;
 
   const decides =
     user.role === "admin" ||
+    (user.role === "hod" && user.department === request.department) ||
     (["staff", "hod"].includes(user.role) &&
       (request.approvals as Pick<Approval, "stage" | "approver_email">[]).some(
         (a) => a.stage.startsWith("condonation") && a.approver_email === user.email,

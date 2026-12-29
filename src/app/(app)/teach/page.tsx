@@ -16,7 +16,8 @@ export default async function TeachPage() {
   // An admin can stand in for any teacher, so they see everyone's.
   if (user.role !== "admin") {
     subjectQuery = subjectQuery.eq("faculty_email", user.email);
-    classQuery = classQuery.eq("class_teacher_email", user.email);
+    // An HOD sees every class in the department.
+    classQuery = user.role === "hod" ? classQuery.eq("department", user.department) : classQuery.eq("class_teacher_email", user.email);
   }
   const [subjectRows, classRows] = await Promise.all([subjectQuery, classQuery]);
   const subjects: Allotment[] = unwrap(subjectRows) ?? [];
@@ -52,12 +53,12 @@ export default async function TeachPage() {
       </section>
       {classes.length > 0 && (
         <section className="panel">
-          <h2>{user.role === "admin" ? "All classes" : "Your class"}</h2>
+          <h2>{user.role === "admin" ? "All classes" : user.role === "hod" ? "Classes in your department" : "Your class"}</h2>
           <ul className="mt-3 border-t border-ink">
             {classes.map((section) => (
               <li key={section.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-rule py-3">
                 <p className="font-medium">{sectionName(section)}</p>
-                <Link href={`/teach/class/${section.id}`} className="btn btn-quiet">See totals and add credit</Link>
+                <Link href={`/teach/class/${section.id}`} className="btn btn-quiet">{user.role === "hod" && section.class_teacher_email !== user.email ? "See totals" : "See totals and add credit"}</Link>
               </li>
             ))}
           </ul>

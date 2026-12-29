@@ -118,7 +118,6 @@ describe("a hold given before the student applies", () => {
     expect((await request(id)).status).toBe("condonation_pending");
     await must(server.rpc("submit_condonation", { p_request: id, p_student: student.id, p_doc_path: "x/y.pdf" }));
     expect((await decide(id, "condonation_class", dept.emails.klass, "approved")).error).toBeNull();
-    expect((await decide(id, "condonation_hod", dept.emails.hod, "approved")).error).toBeNull();
     expect((await request(id)).status).toBe("on_hold");
     const { error } = await server.rpc("answer_hold", {
       p_approval: await approvalId(id, "subject", "AI501"), p_student: student.id, p_response: "Done", p_doc_path: null,

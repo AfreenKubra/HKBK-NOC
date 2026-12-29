@@ -60,6 +60,19 @@ export const HOME: Record<Role, string> = {
   admin: "/admin",
 };
 
+/** The one department this person manages, or null for an admin, who manages them all. */
+export function managedDepartment(user: User): string | null {
+  if (user.role === "admin") return null;
+  if (user.role !== "hod" || !user.department) throw new Error(`${user.email} manages no department`);
+  return user.department;
+}
+
+/** Fills in and locks a form's department box for an HOD. The actions check it again. */
+export function departmentField(user: User) {
+  const department = managedDepartment(user);
+  return department ? { defaultValue: department, readOnly: true } : {};
+}
+
 /** Guards pages and actions. Admins may open everything; anyone else without one of the roles is sent to their own page. */
 export async function requireRole(...roles: Role[]): Promise<User> {
   const user = await currentUser();

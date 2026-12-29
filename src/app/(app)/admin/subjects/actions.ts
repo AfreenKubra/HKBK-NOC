@@ -3,15 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { runAction, unwrap, UserError, type ActionState } from "@/lib/action";
 import { audit } from "@/lib/audit";
-import { requireRole } from "@/lib/auth";
+import { managedDepartment, requireRole } from "@/lib/auth";
 import { plural } from "@/lib/format";
 import { isSemester, parseSubjects } from "@/lib/import";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export async function saveSubjects(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireRole("admin");
-    const department = String(form.get("department") ?? "").trim().toUpperCase();
+    const user = await requireRole("hod");
+    const department = managedDepartment(user) ?? String(form.get("department") ?? "").trim().toUpperCase();
     const semester = Number(form.get("semester"));
     if (!department) throw new UserError("Enter the department.");
     if (!isSemester(semester)) throw new UserError("Choose a semester from 1 to 8.");
@@ -31,8 +31,12 @@ export async function saveSubjects(_: ActionState, form: FormData): Promise<Acti
 
 export async function removeSubject(_: ActionState, form: FormData): Promise<ActionState> {
   return runAction(async () => {
-    const user = await requireRole("admin");
-    const subject = unwrap(await createServiceClient().from("subjects").delete().eq("id", form.get("id")).select().single());
+    const user = await requireRole("hod");
+    let removal = createServiceClient().from("subjects").delete().eq("id", form.get("id"));
+    const department = managedDepartment(user);
+    if (department) removal = removal.eq("department", department);
+    const subject = unwrap(await removal.select().maybeSingle());
+    if (!subject) throw new UserError("This subject is not in your department.");
     await audit(user.email, "subject removed", `${subject.department} semester ${subject.semester}: ${subject.code} ${subject.name}`);
     revalidatePath("/admin", "layout");
     return "Removed.";

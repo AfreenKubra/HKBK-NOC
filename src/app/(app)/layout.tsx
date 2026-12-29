@@ -12,7 +12,11 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
   hod: [
     { href: "/inbox", label: "To approve" },
     { href: "/teach", label: "Attendance" },
-    { href: "/department", label: "Department" },
+    { href: "/department", label: "Requests" },
+    { href: "/admin", label: "Sections" },
+    { href: "/admin/students", label: "Students" },
+    { href: "/admin/subjects", label: "Subjects" },
+    { href: "/admin/roles", label: "Staff" },
   ],
   accounts: [],
   exam: [

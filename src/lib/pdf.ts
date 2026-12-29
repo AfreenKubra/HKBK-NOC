@@ -4,7 +4,7 @@ import QRCode from "qrcode";
 import { formatDate } from "./format";
 import { verifyUrl } from "./signature";
 import { STAGE_LABEL, type Approval, type NocRequest } from "./types";
-import { decidedBy } from "./workflow";
+import { decidedBy, isCondonation } from "./workflow";
 
 const INK = rgb(0.11, 0.14, 0.19);
 const MUTED = rgb(0.38, 0.42, 0.48);
@@ -68,7 +68,7 @@ export async function renderNoc(
   page.drawImage(qr, { x: right - qrSize, y: height - 72 - qrSize + 12, width: qrSize, height: qrSize });
 
   y -= 34;
-  const condoned = approvals.some((a) => a.stage === "condonation_hod");
+  const condoned = approvals.some((a) => isCondonation(a.stage));
   const details: [string, string][] = [
     ["NOC number", request.noc_number],
     ["Student", request.student_name],
